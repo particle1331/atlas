@@ -31,10 +31,14 @@ See [workspace and record IDs](../../../README.md#workspace-and-record-ids).
   sizing when replacing figures. Omit `--caption` and `--alt` with `--replace`.
 - Use the [CMS preview or build](../../../README.md#preview-and-build) so sync
   runs first and Quarto receives `--no-execute`. A running `make preview`
-  watches saved edits. Use `uv run at cms sync --preview` for projection only
-  or `uv run at cms build --preview` for a one-time render. Creation already
-  refreshes the draft preview. Keep résumé sync enabled in preview and public
-  mode so edits reach the page and PDF.
+  watches saved edits, renders in isolation, and keeps serving its last good
+  snapshot until a complete replacement is ready. Failed renders do not close
+  the preview port. Use `uv run at cms sync --preview` for projection only
+  or `uv run at cms build --preview` for a one-time full-site render. Creation
+  only saves the draft; a running preview picks it up. For an offline targeted
+  render, creation accepts `--render-preview`; use it only in the renderer
+  environment with no preview running anywhere on the checkout. Keep résumé sync
+  enabled in preview and public mode so edits reach the page and PDF.
 - Review UTC public modification dates updated by sync or build alongside the
   source changes. Report relevant draft blockers from `cms check` and leave
   unrelated drafts alone. Keep related authored content, managed images,

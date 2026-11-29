@@ -4,6 +4,7 @@ import fcntl
 import functools
 import json
 import os
+import re
 import shlex
 import shutil
 import signal
@@ -11,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import webbrowser
 from collections.abc import Callable
 from contextlib import contextmanager, suppress
 from pathlib import Path
@@ -23,6 +25,8 @@ from PIL import Image
 from rich.console import Console
 from rich.table import Table
 
+from atlas.cms_preview import PreviewBuilder
+from atlas.cms_preview_server import PreviewServer
 from atlas.cms_secrets import verify_repository, verify_workspace
 from atlas.cms_site import (
     file_stamp,
@@ -35,6 +39,9 @@ from atlas.cms_store import (
     Ambiguous,
     Conflict,
     NotFound,
+    SLUG_PATTERN,
+    TITLE_MAX_CHARS,
+    TITLE_MAX_WORDS,
     Store,
     decode,
     digest,
@@ -66,6 +73,16 @@ app.add_typer(resume, name="resume")
 Identity = Annotated[
     str,
     typer.Argument(help="Exact ID from new or ls. Resolve a prefix with `at cms id`."),
+]
+TypedIdentity = Annotated[
+    str,
+    typer.Argument(help="Exact slug or full ID from new or ls."),
+]
+NewContentTitle = Annotated[
+    str,
+    typer.Argument(
+        help=f"Display title (at most {TITLE_MAX_WORDS} words and {TITLE_MAX_CHARS} characters)."
+    ),
 ]
 Revision = Annotated[
     str | None,
@@ -133,6 +150,21 @@ def configure(
 
 def store_for(ctx: typer.Context) -> Store:
     return ctx.obj["store"]
+
+
+def typed_id(identity: str, kind: str) -> str:
+    prefix = f"{kind}/"
+    if kind in ("post", "collection") and "/" not in identity:
+        identity = prefix + identity
+    if not identity.startswith(prefix):
+        raise ValueError(f"Expected a {kind}/ ID.")
+    if kind in ("post", "collection") and not re.fullmatch(
+        SLUG_PATTERN, identity.removeprefix(prefix)
+    ):
+        raise ValueError(
+            f"Invalid {kind} slug: use lowercase letters, digits and hyphens."
+        )
+    return identity
 
 
 @app.command("id")
@@ -268,8 +300,7 @@ def resume_ls(ctx: typer.Context, section: str | None = None):
 
 
 def show(ctx, identity, kind):
-    if not identity.startswith(kind + "/"):
-        raise ValueError(f"Expected a {kind}/ ID.")
+    identity = typed_id(identity, kind)
     store = store_for(ctx)
     with store.lock():
         loaded = store.get(identity)
@@ -280,14 +311,14 @@ def show(ctx, identity, kind):
 
 @post.command("show")
 @guard
-def post_show(ctx: typer.Context, identity: Identity):
+def post_show(ctx: typer.Context, identity: TypedIdentity):
     """Read all public/internal fields and the exact edit revision."""
     show(ctx, identity, "post")
 
 
 @collection.command("show")
 @guard
-def collection_show(ctx: typer.Context, identity: Identity):
+def collection_show(ctx: typer.Context, identity: TypedIdentity):
     """Read collection metadata, ordered membership and revision."""
     show(ctx, identity, "collection")
 
@@ -301,8 +332,20 @@ def resume_show(ctx: typer.Context, identity: Identity):
 
 @post.command("new")
 @guard
-def post_new(ctx: typer.Context, title: str, description: str = "", tags: str = ""):
-    """Create a draft with an empty notebook and metadata YAML, then refresh preview."""
+def post_new(
+    ctx: typer.Context,
+    title: NewContentTitle,
+    description: str = "",
+    tags: str = "",
+    render_preview: Annotated[
+        bool,
+        typer.Option(
+            "--render-preview",
+            help="Render only the new page and listing; use with no live preview running.",
+        ),
+    ] = False,
+):
+    """Save a draft with an empty notebook and metadata YAML; live preview picks it up."""
     store = store_for(ctx)
     created = store.new(
         "post",
@@ -310,22 +353,41 @@ def post_new(ctx: typer.Context, title: str, description: str = "", tags: str = 
         short_description=description,
         tags=normalized_tags(tags.split(",")) if tags else [],
     )
-    emit_created(store, created)
+    emit_created(store, created, render_preview=render_preview)
 
 
 @collection.command("new")
 @guard
-def collection_new(ctx: typer.Context, title: str, description: str = ""):
-    """Create a draft with an empty introduction and metadata YAML, then refresh preview."""
+def collection_new(
+    ctx: typer.Context,
+    title: NewContentTitle,
+    description: str = "",
+    render_preview: Annotated[
+        bool,
+        typer.Option(
+            "--render-preview",
+            help="Render only the new page and listing; use with no live preview running.",
+        ),
+    ] = False,
+):
+    """Save a draft with an empty introduction and metadata YAML; live preview picks it up."""
     store = store_for(ctx)
     created = store.new("collection", title, short_description=description)
-    emit_created(store, created)
+    emit_created(store, created, render_preview=render_preview)
 
 
-def emit_created(store: Store, created: dict):
+def emit_created(store: Store, created: dict, *, render_preview: bool = False):
     emit(created)
+    if not render_preview:
+        return
     try:
-        render_site(store, preview=True)
+        kind, key = created["record"]["id"].split("/")
+        extension = ".ipynb" if kind == "post" else ".qmd"
+        render_site(
+            store,
+            preview=True,
+            pages=(f"{kind}s/{key}{extension}", f"{kind}s.qmd"),
+        )
     except (ValueError, OSError, yaml.YAMLError, typer.Exit) as error:
         reason = (
             f"Quarto exited with status {error.exit_code}"
@@ -369,8 +431,7 @@ def resume_add(
 
 
 def edit_fields(ctx, identity, kind, patch, expected, image=None):
-    if not identity.startswith(kind + "/"):
-        raise ValueError(f"Expected a {kind}/ ID.")
+    identity = typed_id(identity, kind)
     store = store_for(ctx)
     if not patch and image is None:
         with store.lock():
@@ -400,7 +461,7 @@ def edit_fields(ctx, identity, kind, patch, expected, image=None):
 @guard
 def post_edit(
     ctx: typer.Context,
-    identity: Identity,
+    identity: TypedIdentity,
     title: str | None = None,
     description: str | None = None,
     tags: str | None = None,
@@ -413,7 +474,7 @@ def post_edit(
     related: Annotated[
         list[str] | None,
         typer.Option(
-            help="Related post ID; repeat for ordered links. Use --clear-related to clear."
+            help="Exact related post slug or ID; repeat for ordered links. Use --clear-related to clear."
         ),
     ] = None,
     clear_related: bool = False,
@@ -438,7 +499,7 @@ def post_edit(
     if tags is not None:
         patch["tags"] = tags.split(",") if tags else []
     if related is not None or clear_related:
-        patch["related_post_ids"] = related or []
+        patch["related_post_ids"] = [typed_id(value, "post") for value in related or []]
     edit_fields(ctx, identity, "post", patch, expected_revision, thumbnail)
 
 
@@ -446,7 +507,7 @@ def post_edit(
 @guard
 def collection_edit(
     ctx: typer.Context,
-    identity: Identity,
+    identity: TypedIdentity,
     title: str | None = None,
     description: str | None = None,
     cover: Path | None = None,
@@ -495,8 +556,8 @@ def resume_edit(
 
 
 def write_field(ctx, identity, field, file, expected, kind=None):
-    if kind and not identity.startswith(kind + "/"):
-        raise ValueError(f"Expected a {kind}/ ID.")
+    if kind:
+        identity = typed_id(identity, kind)
     store = store_for(ctx)
     with store.lock():
         loaded = store.get(identity)
@@ -516,7 +577,7 @@ def write_field(ctx, identity, field, file, expected, kind=None):
 @guard
 def collection_open(
     ctx: typer.Context,
-    identity: Identity,
+    identity: TypedIdentity,
     file: File = None,
     expected_revision: Revision = None,
 ):
@@ -555,15 +616,14 @@ def notes(
 
 
 def status(ctx, identity, kind, value, expected):
-    if not identity.startswith(kind + "/"):
-        raise ValueError(f"Expected a {kind}/ ID.")
+    identity = typed_id(identity, kind)
     emit(store_for(ctx).update(identity, {"status": value}, expected))
 
 
 @post.command("publish")
 @guard
 def post_publish(
-    ctx: typer.Context, identity: Identity, expected_revision: Revision = None
+    ctx: typer.Context, identity: TypedIdentity, expected_revision: Revision = None
 ):
     """Require a title, description and notebook content. Thumbnails are optional."""
     status(ctx, identity, "post", "published", expected_revision)
@@ -572,7 +632,7 @@ def post_publish(
 @post.command("draft")
 @guard
 def post_draft(
-    ctx: typer.Context, identity: Identity, expected_revision: Revision = None
+    ctx: typer.Context, identity: TypedIdentity, expected_revision: Revision = None
 ):
     """Return a post to draft; keep its source and metadata."""
     status(ctx, identity, "post", "draft", expected_revision)
@@ -582,13 +642,12 @@ def post_draft(
 @guard
 def post_rm(
     ctx: typer.Context,
-    identity: Identity,
+    identity: TypedIdentity,
     yes: Annotated[bool, typer.Option("--yes", "-y")] = False,
     expected_revision: Revision = None,
 ):
     """Remove a post, notebook and metadata YAML; detach collection/related links."""
-    if not identity.startswith("post/"):
-        raise ValueError("Expected a post/ ID.")
+    identity = typed_id(identity, "post")
     if not yes:
         typer.confirm(f"Remove {identity}, its notebook and metadata YAML?", abort=True)
     store = store_for(ctx)
@@ -640,13 +699,12 @@ def post_rm(
 @guard
 def collection_rm(
     ctx: typer.Context,
-    identity: Identity,
+    identity: TypedIdentity,
     yes: Annotated[bool, typer.Option("--yes", "-y")] = False,
     expected_revision: Revision = None,
 ):
     """Remove a collection, its metadata YAML and introduction Markdown; keep member posts/images."""
-    if not identity.startswith("collection/"):
-        raise ValueError("Expected a collection/ ID.")
+    identity = typed_id(identity, "collection")
     if not yes:
         typer.confirm(f"Remove {identity}?", abort=True)
     store = store_for(ctx)
@@ -666,7 +724,7 @@ def collection_rm(
 @collection.command("publish")
 @guard
 def collection_publish(
-    ctx: typer.Context, identity: Identity, expected_revision: Revision = None
+    ctx: typer.Context, identity: TypedIdentity, expected_revision: Revision = None
 ):
     """Require descriptions, cover and a published member. Members are unchanged."""
     status(ctx, identity, "collection", "published", expected_revision)
@@ -675,15 +733,15 @@ def collection_publish(
 @collection.command("draft")
 @guard
 def collection_draft(
-    ctx: typer.Context, identity: Identity, expected_revision: Revision = None
+    ctx: typer.Context, identity: TypedIdentity, expected_revision: Revision = None
 ):
     """Return a collection to draft without changing its posts."""
     status(ctx, identity, "collection", "draft", expected_revision)
 
 
 def membership(ctx, identity, post_id, action, position, expected):
-    if not identity.startswith("collection/"):
-        raise ValueError("Expected a collection/ ID.")
+    identity = typed_id(identity, "collection")
+    post_id = typed_id(post_id, "post")
     store = store_for(ctx)
     with store.lock():
         loaded = store.get(identity)
@@ -710,8 +768,8 @@ def membership(ctx, identity, post_id, action, position, expected):
 @guard
 def collection_add(
     ctx: typer.Context,
-    identity: Identity,
-    post_id: str,
+    identity: TypedIdentity,
+    post_id: TypedIdentity,
     position: int | None = None,
     expected_revision: Revision = None,
 ):
@@ -723,8 +781,8 @@ def collection_add(
 @guard
 def collection_remove(
     ctx: typer.Context,
-    identity: Identity,
-    post_id: str,
+    identity: TypedIdentity,
+    post_id: TypedIdentity,
     expected_revision: Revision = None,
 ):
     """Remove membership, preserving the post and its notebook."""
@@ -735,8 +793,8 @@ def collection_remove(
 @guard
 def collection_move(
     ctx: typer.Context,
-    identity: Identity,
-    post_id: str,
+    identity: TypedIdentity,
+    post_id: TypedIdentity,
     position: Annotated[int, typer.Option(min=0)],
     expected_revision: Revision = None,
 ):
@@ -1000,7 +1058,12 @@ def preview_options(store: Store) -> list[str]:
     return ["--profile", "preview", "--output-dir", "_site-preview"]
 
 
-def render_resume_pdf(store: Store, executable: str):
+def render_resume_pdf(
+    store: Store,
+    executable: str,
+    *,
+    runner: Callable[[list[str], Path], None] | None = None,
+):
     """Reuse an unchanged PDF; replace it only after an isolated render succeeds."""
     with tempfile.TemporaryDirectory(
         prefix="resume-pdf-", dir=store.path(".atlas/cms")
@@ -1032,13 +1095,13 @@ def render_resume_pdf(store: Store, executable: str):
             )
             if cache.read_bytes() == expected:
                 return
-        status = subprocess.call(
-            [executable, "render", str(source), "--to", "typst", "--no-execute"],
-            cwd=directory,
-            stdout=sys.stderr,
-        )
-        if status:
-            raise typer.Exit(status)
+        command = [executable, "render", str(source), "--to", "typst", "--no-execute"]
+        if runner is None:
+            status = subprocess.call(command, cwd=directory, stdout=sys.stderr)
+            if status:
+                raise typer.Exit(status)
+        else:
+            runner(command, Path(directory))
         pdf = source.with_suffix(".pdf").read_bytes()
         if not pdf.startswith(b"%PDF-"):
             raise ValueError("Quarto did not generate a résumé PDF.")
@@ -1060,6 +1123,7 @@ def prepare_site(
     source_browser: bool = True,
     require_source_browser: bool = False,
     before_install: Callable[[], None] | None = None,
+    pdf_runner: Callable[[list[str], Path], None] | None = None,
 ) -> dict:
     result = generate(
         store,
@@ -1071,7 +1135,10 @@ def prepare_site(
     )
     if preview:
         prune_preview_output(store)
-    render_resume_pdf(store, executable)
+    if pdf_runner is None:
+        render_resume_pdf(store, executable)
+    else:
+        render_resume_pdf(store, executable, runner=pdf_runner)
     return result
 
 
@@ -1093,9 +1160,17 @@ def prune_preview_output(store: Store):
                 )
 
 
-def render_site(store: Store, preview: bool, *, for_pages: bool = False):
+def render_site(
+    store: Store,
+    preview: bool,
+    *,
+    for_pages: bool = False,
+    pages: tuple[str, ...] | None = None,
+):
     if preview and for_pages:
         raise ValueError("--for-pages requires a public build.")
+    if pages is not None and not preview:
+        raise ValueError("Targeted renders require a draft preview.")
     with (
         site_lock(store, "render"),
         site_lock(store, "live-preview", wait=False) as idle,
@@ -1113,10 +1188,18 @@ def render_site(store: Store, preview: bool, *, for_pages: bool = False):
         result = prepare_site(
             store, executable, preview, require_source_browser=for_pages
         )
-        command = [executable, "render", result["site"], "--no-execute", *options]
-        status = subprocess.call(command, cwd=store.root, stdout=sys.stderr)
-        if status:
-            raise typer.Exit(status)
+        targets = (
+            [str(store.path(f"frontend/{page}")) for page in pages]
+            if pages is not None
+            else [result["site"]]
+        )
+        for target in targets:
+            command = [executable, "render", target, "--no-execute", *options]
+            if pages is not None:
+                command.append("--no-clean")
+            status = subprocess.call(command, cwd=store.root, stdout=sys.stderr)
+            if status:
+                raise typer.Exit(status)
         if for_pages:
             verify_pages_artifact(store)
 
@@ -1124,129 +1207,165 @@ def render_site(store: Store, preview: bool, *, for_pages: bool = False):
 def preview_snapshot(store: Store) -> dict:
     """Track authored inputs, not generated output or editor checkpoint files."""
     snapshot = {}
-    ignore_file = store.root / ".gitignore"
-    try:
-        if not ignore_file.is_symlink() and ignore_file.is_file():
-            snapshot[".gitignore"] = file_stamp(ignore_file)
-    except FileNotFoundError:
-        pass  # An editor may have replaced it between the stat calls.
+
+    def track(path: Path):
+        try:
+            if path.is_symlink() or any(parent.is_symlink() for parent in path.parents):
+                return
+            if path.is_file():
+                snapshot[path.relative_to(store.root).as_posix()] = file_stamp(path)
+        except FileNotFoundError:
+            pass
+
+    for relative in (
+        ".gitignore",
+        "frontend/.gitignore",
+        "frontend/_metadata.yml",
+        "frontend/posts/_metadata.yml",
+        "frontend/posts/_metadata.yaml",
+        "frontend/collections/_metadata.yml",
+        "frontend/collections/_metadata.yaml",
+    ):
+        track(store.root / relative)
+    generated = {"resume.qmd", "posts.qmd", "collections.qmd"}
+    for path in store.path("frontend").glob("*"):
+        if (
+            path.name not in generated
+            and not path.name.startswith(".")
+            and path.suffix in {".qmd", ".yml", ".yaml", ".lua", ".scss", ".css", ".js"}
+        ):
+            track(path)
     for directory in (
         "content",
         "backend",
         "frontend/_cms",
-        "frontend/assets/fonts",
+        "frontend/assets",
     ):
         root = store.path(directory)
         for path in root.rglob("*"):
-            if any(part.startswith(".") for part in path.relative_to(root).parts):
+            relative = path.relative_to(root)
+            if any(part.startswith(".") for part in relative.parts):
                 continue
-            if path.is_symlink() or any(parent.is_symlink() for parent in path.parents):
+            if directory == "frontend/assets" and (
+                relative.parts[0] == "cms" or relative.as_posix() == "resume.pdf"
+            ):
                 continue
-            try:
-                if path.is_file():
-                    snapshot[path.relative_to(store.root).as_posix()] = file_stamp(path)
-            except FileNotFoundError:
-                # Atomic editor saves can replace a file while scanning.
-                continue
+            track(path)
     return snapshot
 
 
-def preview_generation_marker(store: Store) -> Path:
-    return store.path("frontend/_site-preview/atlas-preview-generation.json")
+@contextmanager
+def preview_spawn_signals():
+    """Defer shutdown until a newly spawned renderer has a cleanup owner."""
+    previous = {
+        sig: signal.getsignal(sig)
+        for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+    }
+    pending = []
 
+    def defer(signum, frame):
+        if not pending:
+            pending.append((signum, frame))
 
-def write_preview_generation(marker: Path, generation: str | None = None) -> str:
-    generation = generation or uuid4().hex
-    marker.parent.mkdir(parents=True, exist_ok=True)
-    temporary = marker.with_name(f".{marker.name}.{generation}")
     try:
-        temporary.write_text(json.dumps({"generation": generation}), encoding="utf-8")
-        temporary.replace(marker)
+        for sig in previous:
+            signal.signal(sig, defer)
+        yield
     finally:
-        temporary.unlink(missing_ok=True)
-    return generation
+        for sig, handler in previous.items():
+            signal.signal(sig, handler)
+        if pending:
+            signum, frame = pending[0]
+            handler = previous[signum]
+            if callable(handler):
+                handler(signum, frame)
+            elif handler != signal.SIG_IGN:
+                raise SystemExit(128 + signum)
 
 
-def watch_preview(
+def run_preview_render(command: list[str], cwd: Path):
+    """Run a cancellable one-shot renderer, never a browser-facing server."""
+    process = None
+    try:
+        with preview_spawn_signals():
+            process = subprocess.Popen(
+                command, cwd=cwd, stdout=sys.stderr, start_new_session=True
+            )
+        status = process.wait()
+        if status:
+            raise typer.Exit(status)
+    finally:
+        if process is not None:
+            stop_preview(process)
+
+
+def run_live_preview(
     store: Store,
     executable: str,
-    process,
-    previous: dict | None = None,
     *,
+    port: int,
     source_browser: bool = True,
-    generation: str | None = None,
-) -> dict | None:
-    """Sync source changes and return the watched snapshot after stopping Quarto."""
-    if previous is None:
+    open_browser: bool = True,
+):
+    """Keep one listener alive while complete, isolated generations are built."""
+    builder = PreviewBuilder(
+        store, executable, run_preview_render, source_browser=source_browser
+    )
+    with PreviewServer(port, on_retire=builder.retire) as server:
+        if builder.current is not None:
+            server.publish(builder.current.root, builder.current.revision)
+        typer.echo(f"Listening on {server.url}")
+        typer.echo(
+            "Watching content, metadata, and frontend assets for preview changes."
+        )
+        if open_browser:
+            with suppress(webbrowser.Error):
+                webbrowser.open(server.url)
         previous = preview_snapshot(store)
-    changed_at = None
-    stopped = False
-
-    def stop_before_install():
-        nonlocal stopped
-        # Don't let Quarto's watcher render against a changing projection.
-        preview_generation_marker(store).unlink(missing_ok=True)
-        stop_preview(process)
-        stopped = True
-
-    typer.echo("Watching content/ and backend/ for CMS changes.")
-    while process.poll() is None:
-        time.sleep(0.25)
-        if process.poll() is not None:
-            break
-        if generation is not None:
-            marker = preview_generation_marker(store)
-            if not marker.is_file():
-                # A startup render may clean the output directory. Keep this
-                # child's token stable, and retry if cleanup races this write.
-                with suppress(FileNotFoundError):
-                    write_preview_generation(marker, generation)
-        current = preview_snapshot(store)
-        if current != previous:
-            previous = current
-            changed_at = time.monotonic()
-        if changed_at is None or time.monotonic() - changed_at < 0.5:
-            continue
+        initial = True
         changed_at = None
-        try:
-            with site_lock(store, "render"):
-                prepare_site(
-                    store,
-                    executable,
-                    preview=True,
-                    watch_snapshot=previous,
-                    source_browser=source_browser,
-                    before_install=stop_before_install,
-                )
-        except (ValueError, OSError, yaml.YAMLError, typer.Exit) as error:
-            advice = (
-                "Retrying a complete refresh before restarting Quarto."
-                if stopped
-                else "Fix the source and save again."
-            )
-            typer.echo(
-                f"Preview sync failed: {error}. {advice}",
-                err=True,
-            )
-            if stopped:
-                # Replay any interrupted transaction, then finish the entire
-                # refresh (including pruning and PDF generation) while offline.
-                # If this also fails, don't serve a partially prepared site.
-                with site_lock(store, "render"):
-                    prepare_site(
-                        store,
-                        executable,
-                        preview=True,
-                        watch_snapshot=previous,
-                        source_browser=source_browser,
+        while True:
+            current = preview_snapshot(store)
+            if current != previous:
+                previous = current
+                changed_at = time.monotonic()
+            if initial or (
+                changed_at is not None and time.monotonic() - changed_at >= 0.5
+            ):
+                initial = False
+                changed_at = None
+                server.set_building(True)
+                try:
+                    with site_lock(store, "render"):
+                        # Keep this pre-build snapshot so saves made during
+                        # rendering are detected by the next polling iteration.
+                        prepare_site(
+                            store,
+                            executable,
+                            preview=True,
+                            watch_snapshot=previous,
+                            source_browser=source_browser,
+                            pdf_runner=run_preview_render,
+                        )
+                    candidate = builder.build()
+                    if candidate is not None:
+                        generation = builder.commit(candidate)
+                        server.publish(generation.root, generation.revision)
+                        typer.echo("Preview update published.")
+                    server.set_building(False)
+                except (ValueError, OSError, yaml.YAMLError, typer.Exit) as error:
+                    reason = (
+                        f"Quarto exited with status {error.exit_code}"
+                        if isinstance(error, typer.Exit)
+                        else str(error)
                     )
-        else:
-            typer.echo("Preview content synced.")
-        if stopped:
-            # Keep the snapshot from before projection/PDF rendering so a save
-            # made during the refresh is seen by the replacement process's watch.
-            return previous
-    return None
+                    server.set_building(False, error=reason)
+                    typer.echo(
+                        f"Preview update failed: {reason}. "
+                        "Still serving the last successful preview; fix and save again.",
+                        err=True,
+                    )
+            time.sleep(0.25)
 
 
 @app.command("scan-secrets")
@@ -1336,66 +1455,28 @@ def preview(
             help="Skip the project source browser for a quicker preview.",
         ),
     ] = True,
+    browser: Annotated[
+        bool,
+        typer.Option(
+            "--browser/--no-browser",
+            help="Open the preview once; saved changes never open another tab.",
+        ),
+    ] = True,
 ):
-    """Preview drafts and watch content/backend edits; sync changed files without executing code."""
+    """Serve the last good draft preview while saved edits render in the background."""
     store = store_for(ctx)
     executable = quarto_executable()
-    options = [
-        *preview_options(store),
-        "--port",
-        str(port),
-        "--render",
-        "none",
-        "--no-execute",
-    ]
+    preview_options(store)
     with preview_signals(), site_lock(store, "live-preview", wait=False) as available:
         if not available:
             raise ValueError("A live preview is already running in this workspace.")
-        with site_lock(store, "render"):
-            # Watch for creations made while Quarto is starting.
-            previous = preview_snapshot(store)
-            result = prepare_site(
-                store,
-                executable,
-                preview=True,
-                watch_snapshot=previous,
-                source_browser=source_browser,
-            )
-        marker = preview_generation_marker(store)
-        while True:
-            process = None
-            restart = None
-            try:
-                # A failed install can leave a journal after some files were
-                # replaced. Finish recovery before any renderer sees the site.
-                with store.lock():
-                    pass
-                generation = write_preview_generation(marker)
-                process = subprocess.Popen(
-                    [executable, "preview", result["site"], *options],
-                    cwd=store.root,
-                    start_new_session=True,
-                )
-                restart = watch_preview(
-                    store,
-                    executable,
-                    process,
-                    previous,
-                    source_browser=source_browser,
-                    generation=generation,
-                )
-            finally:
-                try:
-                    marker.unlink(missing_ok=True)
-                finally:
-                    if restart is None and process is not None:
-                        stop_preview(process)
-            if restart is None:
-                raise typer.Exit(process.returncode)
-            previous = restart
-            typer.echo("Refreshing live preview for CMS changes.")
-            if "--no-browser" not in options:
-                options.append("--no-browser")
+        run_live_preview(
+            store,
+            executable,
+            port=port,
+            source_browser=source_browser,
+            open_browser=browser,
+        )
 
 
 def preview_group_running(pid: int) -> bool:

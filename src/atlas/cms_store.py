@@ -124,6 +124,11 @@ def digest(raw: bytes) -> str:
     return hashlib.sha256(raw).hexdigest()
 
 
+SLUG_PATTERN = r"[a-z0-9][a-z0-9-]*"
+TITLE_MAX_WORDS = 9
+TITLE_MAX_CHARS = 69
+
+
 def slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-") or uuid4().hex[:12]
 
@@ -228,7 +233,7 @@ class Store:
         return path
 
     def record_path(self, identity: str) -> Path:
-        if not re.fullmatch(r"(post|collection|resume)/[a-z0-9][a-z0-9-]*", identity):
+        if not re.fullmatch(rf"(post|collection|resume)/{SLUG_PATTERN}", identity):
             raise ValueError("Use an exact ID such as post/attention or resume/afni.")
         kind, key = identity.split("/")
         directory = {"post": "posts", "collection": "collections", "resume": "resume"}[
@@ -680,6 +685,13 @@ class Store:
         }
         if kind not in allowed or not set(fields) <= allowed[kind]:
             raise ValueError("Unknown or system-managed creation field.")
+        if kind in SITE_DIRECTORY and (
+            len(title.split()) > TITLE_MAX_WORDS or len(title) > TITLE_MAX_CHARS
+        ):
+            raise ValueError(
+                f"Title must be at most {TITLE_MAX_WORDS} words and "
+                f"{TITLE_MAX_CHARS} characters."
+            )
         with self.lock():
             self.require_initialized()
             key = slug(title)

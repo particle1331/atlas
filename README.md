@@ -160,8 +160,17 @@ upgrade is a no-op. To select another workspace, put `--root /path/to/workspace`
 immediately after `cms` or `notebook`. The default
 root is this checkout regardless of the shell's current directory.
 
-CMS commands take an exact ID, and `uv run at cms id <query>` resolves a typed
-prefix or stem to that exact ID. A bare `query` matches `post/query*`,
+`cms post` and `cms collection` commands accept exact slugs or full IDs,
+including post references in collection membership commands and `post edit
+--related`. For example, `at cms collection add course attention` is equivalent
+to `at cms collection add collection/course post/attention`. Slugs contain only
+lowercase letters, digits and hyphens, and start with a letter or digit. A slash
+only separates the record kind from the slug in a full ID. Display titles are
+separate from slugs.
+
+Use full IDs in commands without an implied kind, such as `cms open`.
+`uv run at cms id <query>` resolves a typed prefix or stem to an exact ID.
+A bare `query` matches `post/query*`,
 `collection/query*` and `resume/query*`; `post/query` searches only post IDs.
 Existing exact IDs are returned directly. Ambiguous queries fail and list the
 matching IDs; unknown values and unrecognized kind prefixes exit with status 4.
@@ -169,8 +178,11 @@ Resolution takes the CMS lock and recovers interrupted saves before matching.
 Notebook commands also accept a unique source stem or title; prefer exact IDs
 in scripts.
 
-Get IDs from `new`, `ls` or `show`; collisions can produce suffixed IDs. Changing
-a title preserves the immutable ID and source filename. `post show` and
+`post new` and `collection new` require a title of at most 9
+whitespace-separated words and 69 characters, including spaces. The title is
+not truncated; `new` derives the slug from it. Get IDs from `new`, `ls` or
+`show`; collisions can produce suffixed IDs. Changing a title preserves the
+immutable ID and source filename. `post show` and
 `collection show` also report the record's site `url_path`, such as
 `/posts/understanding-attention.html`; résumé entries have no site page.
 Use `uv run at cms --json post ls` for JSON lists.
@@ -198,7 +210,8 @@ uv run at cms post rm post/understanding-attention --yes
 ```
 
 A new post starts as a draft with an empty notebook and a matching YAML file.
-Creating it automatically refreshes the [draft preview](#preview-and-build).
+Creation only saves the draft; a running [draft preview](#preview-and-build)
+picks it up automatically.
 `cms open` takes an exact post ID and opens its source notebook and editable
 `content/posts/<id>.yaml` in VS Code. It requires `code` on `PATH`.
 
@@ -441,11 +454,12 @@ uv run at cms collection add collection/transformers-from-scratch post/understan
 uv run at cms collection move collection/transformers-from-scratch post/understanding-attention --position 0
 uv run at cms collection remove collection/transformers-from-scratch post/understanding-attention
 uv run at cms collection show collection/transformers-from-scratch
-uv run at cms collection rm collection/transformers-from-scratch --yes
+uv run at cms collection rm transformers-from-scratch --yes
 ```
 
 New collections start as drafts with metadata YAML and an empty Markdown file.
-Creating one automatically refreshes the [draft preview](#preview-and-build).
+Creation only saves the draft; a running [draft preview](#preview-and-build)
+picks it up automatically.
 `cms open` takes an exact collection ID and opens both files in VS Code.
 The YAML contains `title`, `short_description` and optional `cover_caption`;
 the matching `.md` file contains the long description/introduction as ordinary
@@ -462,10 +476,12 @@ generated from post IDs and shows each member's position, title, short descripti
 and last modified date. Positions start at zero; adding
 without `--position` appends. Removing membership preserves the post. `publish`
 requires descriptions, a cover and at least one published member; `draft` returns
-the collection to draft. `rm` deletes the collection record, metadata YAML and
-Markdown introduction but leaves its member posts and managed images untouched. Collection changes never
-publish or delete the member posts; after deleting a member post, `check` may
-report a published collection that no longer has a published member.
+the collection to draft. `rm` accepts an exact collection slug with or without
+the `collection/` prefix. It deletes the collection record, metadata YAML and
+Markdown introduction but leaves its member posts and managed images untouched.
+Collection changes never publish or delete the member posts; after deleting a
+member post, `check` may report a published collection that no longer has a
+published member.
 `--cover-caption` adds a Markdown caption beneath the cover on the collection
 page. Edit `cover_caption` in the collection YAML or pass `--cover-caption ""`
 to clear it. Replacing the image preserves the caption.
@@ -541,22 +557,29 @@ the generated pages from their authored sources without executing notebooks.
 `uv run at cms check` reports invalid references and publication blockers,
 including blockers for unfinished drafts.
 
-`make preview` watches `content/`, `backend/`, CMS templates and bundled fonts.
-After a valid save, Atlas stops Quarto before installing the updated pages, then
-restarts it automatically on the same port without opening another browser tab.
-This avoids overlapping projection writes and Quarto renders, and gives each
-refresh a fresh renderer. The open tab waits for the replacement server before
-reloading. Invalid saves rejected before installation leave the
-current preview running; fix the source and save again. Use
+`make preview` watches `content/`, `backend/`, and authored frontend inputs.
+Atlas keeps the preview port open while Quarto renders into a separate staging
+directory. The first run builds a baseline; subsequent edits render affected
+pages and listings without rebuilding unchanged companion source pages. A
+successful render replaces the served snapshot and reloads open tabs. If a
+render fails, Atlas keeps serving the last successful snapshot; fix the source
+and save again. Use
 `make preview SOURCES=0` or `uv run at cms preview --no-source-browser` to skip
-companion source pages while editing posts. Press Ctrl-C to stop preview.
-Interrupted installs are recovered, including output cleanup and the PDF refresh,
-before Quarto restarts. If recovery fails, it stays stopped and reports the error.
+companion source pages while editing posts. Use `uv run at cms preview --no-browser`
+to skip opening a tab. Press Ctrl-C to stop preview.
 While preview is running, let its watcher sync saved edits; explicit syncs and
 public builds are rejected so they cannot overwrite the live draft projection.
+Live worker files and immutable snapshots are kept under
+`.atlas/cms/live-preview/`. One-shot preview builds still write
+`frontend/_site-preview/`.
+Live-preview manifests use `sha256:`-prefixed checksums to distinguish them from
+credentials in workspace scans. Older manifests are not reused. To replace an
+older cache, stop any running preview, then run
+`uv run --locked at cms preview --no-browser` and wait for `Preview update published.`
+Stop and start preview once more to remove the old generation and its manifest.
 
-The opt-in browser regression checks repeated saves across a forced two-second
-renderer outage, without navigating or refreshing the open tabs:
+The opt-in browser regression pauses a collection deletion mid-render and
+checks that the old site remains reachable until the updated site is ready:
 
 ```sh
 uv run --locked --with playwright playwright install chromium
@@ -565,9 +588,19 @@ ATLAS_BROWSER_TESTS=1 uv run --locked --with playwright pytest -q tests/test_cms
 
 Set `ATLAS_CHROMIUM` to use an existing Chromium executable instead.
 
-`post new` and `collection new` save the draft and refresh its preview page and
-listing. If rendering fails, the saved draft is available and
-`uv run at cms build --preview` retries the render.
+`post new` and `collection new` only save the draft. A running preview watches
+those saved files and refreshes automatically; creation never starts another
+renderer or a full-site build by default.
+
+For an offline render, add `--render-preview` to creation. It renders only the
+new page and its listing without clearing the output directory. Projection sync
+can still remove stale companion-source output; use normal preview or a full
+build when those pages also need refreshing. Use the option only in the
+designated renderer environment, with no preview running anywhere on the
+checkout. A failed render still leaves the draft saved. An explicit
+`uv run at cms build --preview` remains a full-site build.
+The targeted-render regression can be run with
+`ATLAS_RENDER_TESTS=1 uv run --locked pytest -q tests/test_cms.py -k targeted_creation`.
 
 #### Deploy to GitHub Pages
 

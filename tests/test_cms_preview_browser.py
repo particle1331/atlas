@@ -1,5 +1,6 @@
-"""Opt-in real Quarto/Chromium regression for preview renderer restarts."""
+"""Opt-in end-to-end preview test with a paused real Quarto renderer."""
 
+import json
 import os
 import shlex
 import shutil
@@ -8,40 +9,39 @@ import socket
 import subprocess
 import sys
 import time
-import urllib.request
-from pathlib import Path
+from urllib.error import URLError
+from urllib.request import urlopen
 
 import pytest
-from test_cms import store, workspace  # noqa: F401 -- shared CMS fixtures
+from test_cms import store, workspace  # noqa: F401
 
 from atlas import cms_notebooks as nb
-from atlas.cms_store import decode, encode
 
-pytestmark = pytest.mark.skipif(
+
+@pytest.mark.skipif(
     os.environ.get("ATLAS_BROWSER_TESTS") != "1",
-    reason="Set ATLAS_BROWSER_TESTS=1 to run real preview/browser checks.",
+    reason="Set ATLAS_BROWSER_TESTS=1 for the Quarto/Chromium preview test.",
 )
-
-
-def test_preview_tabs_recover_after_repeated_offline_refreshes(store):
+def test_collection_deletion_keeps_preview_online_and_reloads_the_same_tab(store):
     playwright = pytest.importorskip("playwright.sync_api")
     quarto = shutil.which(os.environ.get("QUARTO", "quarto"))
-    if not quarto:
-        pytest.skip("Quarto is required for the browser check.")
-    repository = Path(__file__).resolve().parents[1]
-    shutil.copyfile(
-        repository / "frontend/_quarto-preview.yml",
-        store.path("frontend/_quarto-preview.yml"),
-    )
-    shutil.copyfile(
-        repository / "frontend/_cms/preview-reload.html",
-        store.path("frontend/_cms/preview-reload.html"),
-    )
-    # Guarantee a visible offline interval, rather than merely hoping the
-    # browser catches the small gap between two fast Quarto processes.
-    wrapper = store.root / "slow-quarto"
+    if quarto is None:
+        pytest.skip("Quarto is required.")
+
+    asset = store.path("frontend/assets/probe.txt")
+    asset.parent.mkdir(exist_ok=True)
+    asset.write_text("original asset")
+    gate = store.root / "pause-render"
+    started = store.root / "render-started"
+    wrapper = store.root / "quarto-wrapper"
     wrapper.write_text(
-        '#!/bin/sh\ncase "$*" in *--to*typst*) sleep 2 ;; esac\n'
+        "#!/bin/sh\n"
+        f"if [ -f {shlex.quote(str(gate))} ] && "
+        '[ "$PWD" = '
+        f"{shlex.quote(str(store.root / '.atlas/cms/live-preview/project'))} ]; then\n"
+        f"  touch {shlex.quote(str(started))}\n"
+        f"  while [ -f {shlex.quote(str(gate))} ]; do sleep 0.1; done\n"
+        "fi\n"
         f'exec {shlex.quote(quarto)} "$@"\n'
     )
     wrapper.chmod(0o755)
@@ -49,228 +49,101 @@ def test_preview_tabs_recover_after_repeated_offline_refreshes(store):
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
     origin = f"http://127.0.0.1:{port}"
+    command = [
+        sys.executable,
+        "-c",
+        "from atlas.cli import main; main()",
+        "cms",
+        "--root",
+        str(store.root),
+    ]
     log = store.root / "preview.log"
-    socket_events = []
+
+    def get(path):
+        with urlopen(origin + path, timeout=3) as response:
+            return response.read().decode()
+
+    def status():
+        return json.loads(get("/_atlas/preview/status"))
+
+    def wait_for(condition):
+        deadline = time.monotonic() + 90
+        while time.monotonic() < deadline:
+            assert process.poll() is None, log.read_text()
+            try:
+                if condition():
+                    return
+            except URLError:
+                pass
+            time.sleep(0.1)
+        pytest.fail(log.read_text())
+
     with log.open("w") as output:
         process = subprocess.Popen(
-            [
-                sys.executable,
-                "-c",
-                "from atlas.cli import main; main()",
-                "cms",
-                "--root",
-                str(store.root),
-                "preview",
-                "--port",
-                str(port),
-            ],
+            [*command, "preview", "--port", str(port), "--no-browser"],
             env={**os.environ, "QUARTO": str(wrapper)},
             stdout=output,
             stderr=subprocess.STDOUT,
-            start_new_session=True,
         )
         try:
-            deadline = time.monotonic() + 60
-            while time.monotonic() < deadline:
-                assert process.poll() is None, log.read_text()
-                try:
-                    with urllib.request.urlopen(
-                        origin + "/posts/example.html", timeout=5
-                    ) as response:
-                        if "Original body" in response.read().decode():
-                            break
-                except OSError:
-                    time.sleep(0.25)
-            else:
-                pytest.fail("Preview did not start:\n" + log.read_text())
-
+            wait_for(lambda: status()["revision"])
+            original = status()["revision"]
             with playwright.sync_playwright() as runtime:
                 browser = runtime.chromium.launch(
                     executable_path=os.environ.get("ATLAS_CHROMIUM"),
                     args=["--no-sandbox"],
                 )
-                context = browser.new_context()
-                first_marker = True
+                page = browser.new_page()
+                url = origin + "/collections.html?preview=1#listing"
+                page.goto(url)
+                page.locator('a[href$="guide.html"]').first.wait_for()
 
-                def transient_marker_failure(route):
-                    nonlocal first_marker
-                    if first_marker:
-                        first_marker = False
-                        route.abort("failed")
-                    else:
-                        route.continue_()
-
-                context.route(
-                    "**/atlas-preview-generation.json", transient_marker_failure
+                gate.touch()
+                subprocess.run(
+                    [*command, "collection", "rm", "collection/guide", "--yes"],
+                    check=True,
+                    capture_output=True,
                 )
-                context.add_init_script("""
-                    window.__testSockets = [];
-                    const Socket = window.WebSocket;
-                    window.WebSocket = class RecordingWebSocket extends Socket {
-                      constructor(...args) {
-                        super(...args);
-                        window.__testSockets.push(this);
-                      }
-                    };
-                    """)
-                pages = [context.new_page(), context.new_page()]
-                failures = []
-                errors = []
+                wait_for(started.exists)
+                assert status()["building"]
+                for _ in range(5):
+                    assert "Guide" in get("/collections/guide.html")
+                    assert "guide.html" in get("/collections.html")
+                    assert get("/assets/probe.txt") == "original asset"
+                    assert status()["revision"] == original
+                    time.sleep(0.1)
 
-                def track_socket(socket):
-                    socket.on(
-                        "framereceived",
-                        lambda value: socket_events.append(
-                            ("message", socket.url, value)
-                        ),
-                    )
-                    socket.on(
-                        "close", lambda: socket_events.append(("close", socket.url))
-                    )
-
-                for page in pages:
-                    page.on("pageerror", lambda error: errors.append(str(error)))
-                    page.on("websocket", track_socket)
-                    page.on(
-                        "requestfailed",
-                        lambda request: failures.append((request.url, request.failure)),
-                    )
-                urls = [
-                    f"{origin}/posts/example.html?atlas-test=reload#preview-fragment",
-                    f"{origin}/resume.html",
-                ]
-                for page, url in zip(pages, urls):
-                    page.goto(url)
-                    page.wait_for_function(
-                        "window.__testSockets.some(s => s.readyState === 1)"
-                    )
-                    page.wait_for_function(
-                        """sessionStorage.getItem("atlas-preview-generation:" +
-                           location.pathname + location.search) !== null"""
-                    )
-                    assert page.evaluate("WebSocket.name") == "RecordingWebSocket"
-
-                previous_pdf = store.path("frontend/assets/resume.pdf").read_bytes()
-                for revision in range(3):
-                    marker = f"Same-tab saved revision {revision}"
-                    profile = decode(store.path("content/resume.yaml").read_bytes())
-                    profile["summary"] = marker
-                    store.path("content/resume.yaml").write_bytes(encode(profile))
-                    store.path("content/posts/example.ipynb").write_bytes(
-                        nb.dump(nb.notebook(marker))
-                    )
-                    # Do not navigate or reload from the test: the existing,
-                    # nested post tab and résumé tab must recover themselves.
-                    for page in pages:
-                        try:
-                            page.get_by_text(marker).wait_for(timeout=60000)
-                        except Exception:
-                            print("Browser state:", page.url, page.inner_text("body"))
-                            raise
-                        page.wait_for_function(
-                            "window.__testSockets.some(s => s.readyState === 1)"
-                        )
-                    pdf = store.path("frontend/assets/resume.pdf").read_bytes()
-                    assert pdf.startswith(b"%PDF-") and pdf != previous_pdf
-                    previous_pdf = pdf
-
-                # An old document can finish initializing against the new
-                # server, so its socket never observes the old server closing.
-                post, resume = pages
-                post.add_init_script("""
-                    if (!sessionStorage.getItem("atlas-test-delayed-init")) {
-                      sessionStorage.setItem("atlas-test-delayed-init", "1");
-                      const add = document.addEventListener;
-                      const pending = [];
-                      document.addEventListener = function (...args) {
-                        if (args[0] === "DOMContentLoaded") pending.push(args);
-                        else return Reflect.apply(add, this, args);
-                      };
-                      window.__releasePreview = () => {
-                        document.addEventListener = add;
-                        for (const args of pending) {
-                          Reflect.apply(add, document, args);
-                        }
-                        document.dispatchEvent(
-                          new Event("DOMContentLoaded", { bubbles: true })
-                        );
-                      };
-                    }
-                    """)
-                post.goto(post.url)
-                assert post.get_by_text(marker).is_visible()
-                marker = "Save while an old document is still initializing"
-                profile["summary"] = marker
-                store.path("content/resume.yaml").write_bytes(encode(profile))
+                # A second save made while the first render is blocked must
+                # also publish, without losing the collection deletion.
                 store.path("content/posts/example.ipynb").write_bytes(
-                    nb.dump(nb.notebook(marker))
+                    nb.dump(nb.notebook("Saved during render"))
                 )
-                resume.get_by_text(marker).wait_for(timeout=60000)
-                post.evaluate("window.__releasePreview()")
-                post.get_by_text(marker).wait_for(timeout=60000)
-                post.wait_for_function(
-                    "window.__testSockets.some(s => s.readyState === 1)"
+                gate.unlink()
+                page.locator('a[href$="guide.html"]').first.wait_for(
+                    state="detached", timeout=90000
                 )
+                assert page.url == url
+                with pytest.raises(URLError) as error:
+                    get("/collections/guide.html")
+                assert error.value.code == 404
+                wait_for(lambda: "Saved during render" in get("/posts/example.html"))
+                assert "guide.html" not in get("/collections.html")
+                assert "guide.html" not in get("/search.json")
 
-                # Simulate a cached page being hidden and restored while the
-                # port is down; it must wait, not navigate to an error page.
-                failed_before = len(failures)
-                marker = "Save across a cached-page restoration"
-                profile["summary"] = marker
-                store.path("content/resume.yaml").write_bytes(encode(profile))
-                store.path("content/posts/example.ipynb").write_bytes(
-                    nb.dump(nb.notebook(marker))
-                )
-                deadline = time.monotonic() + 20
-                while len(failures) == failed_before and time.monotonic() < deadline:
-                    post.wait_for_timeout(50)
-                assert len(failures) > failed_before
-                post.evaluate("""
-                    window.dispatchEvent(
-                      new PageTransitionEvent("pagehide", { persisted: true })
-                    );
-                    window.dispatchEvent(
-                      new PageTransitionEvent("pageshow", { persisted: true })
-                    );
-                    """)
-                post.get_by_text(marker).wait_for(timeout=60000)
-                assert [page.url for page in pages] == urls
-                assert not errors
-                assert any(
-                    "atlas-preview-generation.json" in url
-                    and failure == "net::ERR_CONNECTION_REFUSED"
-                    for url, failure in failures
-                )
+                revision = status()["revision"]
+                # Damage an existing projected source instead of adding
+                # an orphan record the CMS would correctly ignore.
+                notebook = store.path("content/posts/example.ipynb")
+                saved = notebook.read_bytes()
+                notebook.write_text("{not a notebook")
+                wait_for(lambda: status()["error"])
+                assert status()["revision"] == revision
+                assert "Saved during render" in get("/posts/example.html")
+                notebook.write_bytes(saved)
+                wait_for(lambda: not status()["error"] and not status()["building"])
                 browser.close()
-        except Exception:
-            print("Preview socket events:", socket_events)
-            print(log.read_text())
-            raise
         finally:
+            gate.unlink(missing_ok=True)
             if process.poll() is None:
-                os.killpg(process.pid, signal.SIGINT)
-                try:
-                    process.wait(timeout=15)
-                except subprocess.TimeoutExpired:
-                    os.killpg(process.pid, signal.SIGKILL)
-                    process.wait()
-
-    public = subprocess.run(
-        [
-            sys.executable,
-            "-c",
-            "from atlas.cli import main; main()",
-            "cms",
-            "--root",
-            str(store.root),
-            "build",
-        ],
-        env={**os.environ, "QUARTO": str(wrapper)},
-        capture_output=True,
-        text=True,
-        timeout=60,
-    )
-    assert public.returncode == 0, public.stderr
-    html = store.path("frontend/_site/posts/example.html").read_text()
-    assert "atlas-preview-generation" not in html
-    assert not store.path("frontend/_site/atlas-preview-generation.json").exists()
+                process.send_signal(signal.SIGTERM)
+                process.wait(timeout=20)

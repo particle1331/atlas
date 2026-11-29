@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import sys
 from collections import Counter
+from contextlib import nullcontext
 from pathlib import Path, PurePosixPath
 
 import pytest
@@ -92,6 +93,27 @@ def run(store, *args, **kwargs):
     return json.loads(invoke(store, *args, **kwargs).stdout)
 
 
+@pytest.mark.parametrize("kind", ["post", "collection"])
+def test_new_content_title_at_both_limits_is_preserved(store, kind):
+    title = "A" * 53 + " b" * 8
+    record = run(store, kind, "new", title)["record"]
+    assert record["title"] == title
+    assert record["id"] == f"{kind}/" + title.lower().replace(" ", "-")
+
+
+@pytest.mark.parametrize("kind", ["post", "collection"])
+@pytest.mark.parametrize(
+    "title", ["A" * 70, "one two three four five six seven eight nine ten"]
+)
+def test_new_content_rejects_over_limit_titles_without_saving(store, kind, title):
+    records = store.record_keys(kind)
+    sources = set(store.path(f"content/{kind}s").iterdir())
+    result = invoke(store, kind, "new", title, code=2)
+    assert "Title must be at most 9 words and 69 characters." in result.stderr
+    assert store.record_keys(kind) == records
+    assert set(store.path(f"content/{kind}s").iterdir()) == sources
+
+
 def notebook_invoke(store, *args, input=None, code=0):
     result = CliRunner().invoke(
         app, ["notebook", "--root", str(store.root), *args], input=input
@@ -117,7 +139,7 @@ def new_post(store, title="Attention"):
     ("kind", "projected"),
     [("post", "posts/attention.ipynb"), ("collection", "collections/attention.qmd")],
 )
-def test_new_renders_draft_preview_and_keeps_stdout_as_json(
+def test_new_explicitly_renders_only_draft_page_and_listing(
     store, monkeypatch, kind, projected
 ):
     from atlas import cms
@@ -138,23 +160,48 @@ def test_new_renders_draft_preview_and_keeps_stdout_as_json(
 
     monkeypatch.setattr(cms.shutil, "which", lambda _: "/bin/quarto")
     monkeypatch.setattr(cms.subprocess, "call", quarto)
-    result = invoke(store, kind, "new", "Attention")
+    result = invoke(store, kind, "new", "Attention", "--render-preview")
 
     created = json.loads(result.stdout)
     assert created == store.get(f"{kind}/attention")
     assert created["record"]["status"] == "draft"
     assert calls[0][-3:] == ["--to", "typst", "--no-execute"]
-    assert calls[1] == [
-        "/bin/quarto",
-        "render",
-        str(store.path("frontend")),
-        "--no-execute",
-        "--profile",
-        "preview",
-        "--output-dir",
-        "_site-preview",
+    assert calls[1:] == [
+        [
+            "/bin/quarto",
+            "render",
+            str(store.path(f"frontend/{target}")),
+            "--no-execute",
+            "--profile",
+            "preview",
+            "--output-dir",
+            "_site-preview",
+            "--no-clean",
+        ]
+        for target in (projected, f"{kind}s.qmd")
     ]
     assert "Preview rendered" in result.stderr
+
+
+@pytest.mark.parametrize("kind", ["post", "collection"])
+@pytest.mark.parametrize("live", [False, True])
+def test_new_is_save_only_by_default_even_with_quarto_available(
+    store, monkeypatch, kind, live
+):
+    from atlas import cms
+
+    def unexpected(*args, **kwargs):
+        raise AssertionError("Creation must not project or launch a renderer")
+
+    monkeypatch.setattr(cms, "quarto_executable", unexpected)
+    monkeypatch.setattr(cms, "prepare_site", unexpected)
+    monkeypatch.setattr(cms.subprocess, "call", unexpected)
+    with cms.site_lock(store, "live-preview") if live else nullcontext():
+        result = invoke(store, kind, "new", "Attention")
+    assert json.loads(result.stdout) == store.get(f"{kind}/attention")
+    assert result.stderr == ""
+    extension = "ipynb" if kind == "post" else "qmd"
+    assert not store.path(f"frontend/{kind}s/attention.{extension}").exists()
 
 
 @pytest.mark.parametrize("failure", ["missing-quarto", "render"])
@@ -167,7 +214,7 @@ def test_new_preserves_saved_draft_when_preview_refresh_fails(
         monkeypatch.setattr(cms.shutil, "which", lambda _: "/bin/quarto")
         monkeypatch.setattr(cms, "render_resume_pdf", lambda *_: None)
         monkeypatch.setattr(cms.subprocess, "call", lambda *_, **__: 7)
-    result = invoke(store, "post", "new", "Attention")
+    result = invoke(store, "post", "new", "Attention", "--render-preview")
 
     assert json.loads(result.stdout) == store.get("post/attention")
     assert "Created post/attention. Preview refresh failed" in result.stderr
@@ -938,6 +985,92 @@ def commit_sources(store, *paths):
     )
 
 
+@pytest.mark.skipif(
+    os.environ.get("ATLAS_RENDER_TESTS") != "1",
+    reason="Set ATLAS_RENDER_TESTS=1 to run real Quarto render checks.",
+)
+def test_targeted_creation_bounds_rendering_and_preserves_unchanged_output(
+    browser_store,
+):
+    quarto = shutil.which("quarto")
+    if quarto is None:
+        pytest.skip("Quarto is required.")
+    store = browser_store
+    project = store.path("projects/demo")
+    project.mkdir(parents=True)
+    for index in range(12):
+        (project / f"example-{index}.py").write_text(f"print({index})\n")
+    commit_sources(store, "projects/demo")
+    run(store, "post", "edit", "post/example", "--code-path", "projects/demo")
+    generate(store, preview=True)
+    browser = store.path("frontend/_site-preview/posts/example/source")
+    browser.mkdir(parents=True)
+    existing = browser / "example-0.py.html"
+    existing.write_text("Keep the existing source-page render.")
+    stamp = existing.stat().st_mtime_ns
+
+    command = [
+        sys.executable,
+        "-c",
+        "from atlas.cli import main; main()",
+        "cms",
+        "--root",
+        str(store.root),
+        "collection",
+        "new",
+    ]
+    saved = subprocess.run(
+        [*command, "Unrendered"],
+        env={**os.environ, "QUARTO": quarto},
+        capture_output=True,
+        text=True,
+        timeout=15,
+    )
+    assert saved.returncode == 0 and saved.stderr == ""
+    assert json.loads(saved.stdout)["record"]["id"] == "collection/unrendered"
+    assert not store.path("frontend/collections/unrendered.qmd").exists()
+    assert not store.path("frontend/assets/resume.pdf").exists()
+
+    result = subprocess.run(
+        [*command, "Temp", "--render-preview"],
+        env={**os.environ, "QUARTO": quarto},
+        capture_output=True,
+        text=True,
+        timeout=90,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert "Preview refresh failed" not in result.stderr
+    assert json.loads(result.stdout)["record"]["id"] == "collection/temp"
+    assert store.path("frontend/_site-preview/collections/temp.html").is_file()
+    assert (
+        "temp.html" in store.path("frontend/_site-preview/collections.html").read_text()
+    )
+    assert not store.path("frontend/_site-preview/collections/unrendered.html").exists()
+    assert sorted(browser.rglob("*.html")) == [existing]
+    assert existing.read_text() == "Keep the existing source-page render."
+    assert existing.stat().st_mtime_ns == stamp
+
+    # Targeted rendering is not a complete site rebuild: projection sync must
+    # still invalidate changed source output rather than leave stale code live.
+    rendered = store.path("frontend/_site-preview/collections/temp.html")
+    rendered_stamp = rendered.stat().st_mtime_ns
+    (project / "example-0.py").write_text("print('Updated committed source')\n")
+    commit_sources(store, "projects/demo")
+    changed = subprocess.run(
+        [*command, "Next", "--render-preview"],
+        env={**os.environ, "QUARTO": quarto},
+        capture_output=True,
+        text=True,
+        timeout=90,
+    )
+    assert changed.returncode == 0, changed.stderr
+    assert "Preview refresh failed" not in changed.stderr
+    assert store.path("frontend/_site-preview/collections/next.html").is_file()
+    assert rendered.stat().st_mtime_ns == rendered_stamp
+    assert not list(browser.rglob("*.html"))
+
+
 def test_empty_code_path_directory_has_an_empty_browser(git_store):
     store = git_store
     new_post(store)
@@ -1699,15 +1832,19 @@ def test_sync_preserves_a_leading_markdown_horizontal_rule(store):
     assert source.read_bytes() == nb.dump(value)
 
 
-def test_collections_keep_order_and_never_own_posts(store):
+@pytest.mark.parametrize("qualified", [False, True])
+def test_collections_keep_order_and_never_own_posts(store, qualified):
     new_post(store, "One")
     new_post(store, "Two")
     run(store, "collection", "new", "Course")
-    run(store, "collection", "add", "collection/course", "post/one")
-    run(store, "collection", "add", "collection/course", "post/two")
-    changed = run(
-        store, "collection", "move", "collection/course", "post/two", "--position", "0"
+    course, one, two = (
+        ("collection/course", "post/one", "post/two")
+        if qualified
+        else ("course", "one", "two")
     )
+    run(store, "collection", "add", course, one)
+    run(store, "collection", "add", course, two)
+    changed = run(store, "collection", "move", course, two, "--position", "0")
     assert changed["record"]["post_ids"] == ["post/two", "post/one"]
     invoke(store, "collection", "add", "collection/course", "post/two", code=2)
     invoke(store, "collection", "add", "collection/course", "post/unknown", code=4)
@@ -1719,8 +1856,50 @@ def test_collections_keep_order_and_never_own_posts(store):
     run(store, "sync", "--preview")
     page = store.path("frontend/collections/course.qmd").read_text()
     assert page.index("| 1 | [Renamed second post]") < page.index("| 2 | [One]")
-    run(store, "collection", "remove", "collection/course", "post/two")
+    run(store, "collection", "remove", course, two)
     assert store.get("post/two")["record"]["title"] == "Renamed second post"
+
+
+def test_typed_cms_commands_accept_exact_slugs(store):
+    new_post(store, "One")
+    new_post(store, "Two")
+    edited = run(store, "post", "edit", "one", "--related", "two")
+    assert edited["record"]["related_post_ids"] == ["post/two"]
+    assert run(store, "post", "show", "one")["record"]["id"] == "post/one"
+    publish(store, "one")
+
+    run(store, "collection", "new", "Course")
+    cover = store.root / "cover.png"
+    Image.new("RGB", (8, 8), "blue").save(cover)
+    run(
+        store,
+        "collection",
+        "edit",
+        "course",
+        "--description",
+        "A course",
+        "--cover",
+        str(cover),
+    )
+    run(store, "collection", "open", "course", "--file", "-", input="Introduction.")
+    run(store, "collection", "add", "course", "one")
+    assert run(store, "collection", "show", "course")["record"]["id"] == (
+        "collection/course"
+    )
+    assert run(store, "collection", "publish", "course")["record"]["status"] == (
+        "published"
+    )
+    assert run(store, "collection", "draft", "course")["record"]["status"] == "draft"
+    assert run(store, "post", "draft", "one")["record"]["status"] == "draft"
+    assert run(store, "post", "rm", "two", "--yes")["removed"] == "post/two"
+
+
+@pytest.mark.parametrize("kind", ["post", "collection"])
+@pytest.mark.parametrize("slug", ["two words", "two/words", " two", "two "])
+def test_typed_cms_commands_reject_spaces_and_slashes_in_slugs(store, kind, slug):
+    for identity in (slug, f"{kind}/{slug}"):
+        result = invoke(store, kind, "rm", identity, "--yes", code=2)
+        assert "slug" in result.stderr or f"Expected a {kind}/ ID." in result.stderr
 
 
 def test_removing_a_post_detaches_references_and_preserves_images(store):
@@ -1773,18 +1952,35 @@ def test_removing_a_post_rejects_shared_notebook_sources(store, identity):
     assert all(path.read_bytes() == raw for path, raw in before.items())
 
 
-def test_removing_a_collection_preserves_member_posts(store):
+@pytest.mark.parametrize("identity", ["course", "collection/course"])
+def test_removing_a_collection_preserves_member_posts(store, identity):
     new_post(store, "One")
     run(store, "collection", "new", "Course")
     run(store, "collection", "add", "collection/course", "post/one")
     source = store.get("collection/course")["record"]["source_path"]
-    assert run(store, "collection", "rm", "collection/course", "--yes") == {
+    assert run(store, "collection", "rm", identity, "--yes") == {
         "removed": "collection/course"
     }
     assert not store.record_path("collection/course").exists()
     assert not store.path(source).exists()
     assert not store.path("content/collections/course.yaml").exists()
     assert store.get("post/one")["record"]["title"] == "One"
+
+
+@pytest.mark.parametrize(
+    ("identity", "code", "error"),
+    [
+        ("cou", 4, "Unknown record: collection/cou"),
+        ("post/course", 2, "Expected a collection/ ID."),
+    ],
+)
+def test_removing_a_collection_requires_an_exact_collection_id(
+    store, identity, code, error
+):
+    run(store, "collection", "new", "Course")
+    result = invoke(store, "collection", "rm", identity, "--yes", code=code)
+    assert error in result.stderr
+    assert store.record_path("collection/course").exists()
 
 
 @pytest.mark.parametrize("published_count", [0, 1, 2])
@@ -2115,7 +2311,7 @@ def test_resume_pdf_projection_shares_authored_content_and_order(store):
     assert "{{cms:" not in pdf
 
 
-@pytest.mark.parametrize("command", ["build", "build-preview", "preview"])
+@pytest.mark.parametrize("command", ["build", "build-preview"])
 def test_build_and_preview_regenerate_pdf_before_rendering_site(
     store, monkeypatch, command
 ):
@@ -2156,38 +2352,16 @@ def test_build_and_preview_regenerate_pdf_before_rendering_site(
             source.with_suffix(".pdf").write_bytes(pdf)
         else:
             assert Path(cwd) == store.root
-            assert args[1] == ("preview" if command == "preview" else "render")
+            assert args[1] == "render"
             assert args[2] == str(store.path("frontend"))
             assert download.read_bytes().startswith(b"%PDF-")
             assert ("--profile" in args) == (command != "build")
-            if command == "preview":
-                assert args[args.index("--port") + 1] == "4300"
-                assert args[args.index("--render") + 1] == "none"
         return 0
 
-    class FinishedPreview:
-        pid = 123
-        returncode = 0
-
-        def poll(self):
-            return 0
-
-        def wait(self, timeout=None):
-            return 0
-
-    def popen(args, cwd, *, start_new_session):
-        assert command == "preview"
-        assert start_new_session
-        quarto(args, cwd)
-        return FinishedPreview()
-
     monkeypatch.setattr(cms.subprocess, "call", quarto)
-    monkeypatch.setattr(cms.subprocess, "Popen", popen)
-    monkeypatch.setattr(cms, "preview_group_running", lambda _: False)
     args = {
         "build": ["build"],
         "build-preview": ["build", "--preview"],
-        "preview": ["preview", "--port", "4300"],
     }[command]
     invoke(store, *args)
     assert len(calls) == 2 and "typst" in calls[0]
@@ -2221,58 +2395,6 @@ def test_build_and_preview_regenerate_pdf_before_rendering_site(
     assert not list(store.path(".atlas/cms").glob("resume-pdf-*"))
 
 
-def test_quick_preview_skips_source_browser_and_removes_stale_preview_pages(
-    browser_store, monkeypatch
-):
-    from atlas import cms
-
-    store = browser_store
-    new_post(store)
-    project = store.path("projects/demo")
-    project.mkdir(parents=True)
-    (project / "main.py").write_text("print('example')\n")
-    commit_sources(store, "projects/demo")
-    run(store, "post", "edit", "post/attention", "--code-path", "projects/demo")
-    run(store, "sync", "--preview")
-    assert store.path("frontend/posts/attention/source/main.py.qmd").is_file()
-    preview_dir = store.path("frontend/_site-preview")
-    stale = preview_dir / "posts/attention/source/main.py.html"
-    current = preview_dir / "posts/attention.html"
-    old_post = preview_dir / "posts/removed.html"
-    public = store.path("frontend/_site/posts/attention/source/main.py.html")
-    for path in (stale, current, old_post, public):
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text("Rendered page.")
-    monkeypatch.setattr(cms, "render_resume_pdf", lambda *_: None)
-
-    class FinishedPreview:
-        pid = 123
-        returncode = 0
-
-        def poll(self):
-            return 0
-
-        def wait(self, timeout=None):
-            return 0
-
-    def start_preview(*args, **kwargs):
-        assert not stale.exists()
-        assert not old_post.exists()
-        assert current.is_file()
-        assert public.is_file()
-        assert not store.path("frontend/posts/attention/source/main.py.qmd").exists()
-        assert (
-            b"source-browser-link"
-            not in store.path("frontend/posts/attention.ipynb").read_bytes()
-        )
-        return FinishedPreview()
-
-    monkeypatch.setattr(cms, "quarto_executable", lambda: "/bin/quarto")
-    monkeypatch.setattr(cms.subprocess, "Popen", start_preview)
-    monkeypatch.setattr(cms, "preview_group_running", lambda _: False)
-    invoke(store, "preview", "--no-source-browser")
-
-
 def test_preview_snapshot_tracks_only_recursive_visible_source_files(tmp_path):
     from atlas import cms
 
@@ -2281,8 +2403,17 @@ def test_preview_snapshot_tracks_only_recursive_visible_source_files(tmp_path):
         "content/posts/nested/post.ipynb",
         "content/collections/guide.yaml",
         "backend/posts/post.yaml",
+        ".gitignore",
+        "frontend/index.qmd",
+        "frontend/_quarto.yml",
+        "frontend/_quarto-preview.yml",
+        "frontend/_metadata.yml",
         "frontend/_cms/resume-pdf/layout.lua",
+        "frontend/assets/styles.css",
+        "frontend/assets/references.bib",
+        "frontend/assets/collections/cover.png",
         "frontend/assets/fonts/nested/body.otf",
+        "frontend/posts/_metadata.yml",
     ]
     ignored = [
         "content/.draft.yaml",
@@ -2290,8 +2421,14 @@ def test_preview_snapshot_tracks_only_recursive_visible_source_files(tmp_path):
         "backend/.lock",
         "frontend/_cms/.hidden/template.qmd",
         "frontend/assets/fonts/.cache/font.otf",
-        "frontend/posts/post.qmd",
+        "frontend/assets/cms/post/figure.png",
         "frontend/assets/resume.pdf",
+        "frontend/posts.qmd",
+        "frontend/collections.qmd",
+        "frontend/resume.qmd",
+        "frontend/posts/post.qmd",
+        "frontend/posts/post/source/main.py.qmd",
+        "frontend/_site/index.html",
         "frontend/_site-preview/index.html",
         ".atlas/cms/resume.qmd",
     ]
@@ -2325,535 +2462,6 @@ def test_preview_snapshot_tolerates_missing_source_directories(tmp_path):
     from atlas import cms
 
     assert cms.preview_snapshot(Store(tmp_path)) == {}
-
-
-@pytest.fixture
-def preview_clock(monkeypatch):
-    from atlas import cms
-
-    class Clock:
-        tick = 0
-        stop = 12
-        edits = {}
-        processes = []
-
-        def monotonic(self):
-            return self.tick * 0.25
-
-        def sleep(self, duration):
-            assert duration == 0.25
-            self.tick += 1
-            assert self.tick <= self.stop, "watcher did not stop with Quarto"
-            if self.tick in self.edits:
-                self.edits[self.tick]()
-
-        def start(self, *args, **kwargs):
-            assert all(process.poll() is not None for process in self.processes)
-            process = Preview(len(self.processes) + 1)
-            self.processes.append(process)
-            return process
-
-    class Preview:
-        returncode = None
-        terminating = False
-
-        def __init__(self, pid):
-            self.pid = pid
-
-        def poll(self):
-            if self.returncode is None and clock.tick >= clock.stop:
-                self.returncode = 0
-            return self.returncode
-
-        def wait(self, timeout=None):
-            if self.terminating:
-                self.returncode = -cms.signal.SIGTERM
-            assert self.returncode is not None
-            return self.returncode
-
-    def kill_group(pid, signal):
-        assert signal == cms.signal.SIGTERM
-        process = clock.processes[pid - 1]
-        assert not process.terminating
-        process.terminating = True
-
-    clock = Clock()
-    monkeypatch.setattr(cms.time, "sleep", clock.sleep)
-    monkeypatch.setattr(cms.time, "monotonic", clock.monotonic)
-    monkeypatch.setattr(cms.os, "killpg", kill_group)
-    monkeypatch.setattr(cms, "preview_group_running", lambda _: False)
-    return clock
-
-
-@pytest.mark.parametrize(
-    "relative",
-    [
-        "content/posts/example.ipynb",
-        "backend/posts/example.yaml",
-        "frontend/_cms/resume-pdf/layout.lua",
-        "frontend/assets/fonts/body.otf",
-    ],
-)
-def test_preview_watcher_debounces_source_edits_and_refreshes_pdf(
-    store, monkeypatch, preview_clock, relative
-):
-    from atlas import cms
-
-    path = store.path(relative)
-    path.parent.mkdir(parents=True, exist_ok=True)
-
-    def save(text):
-        if path.suffix == ".ipynb":
-            path.write_bytes(nb.dump(nb.notebook(text)))
-        elif path.suffix == ".yaml":
-            record = decode(path.read_bytes())
-            record["internal_notes"] = text
-            path.write_bytes(encode(record))
-        else:
-            path.write_text(text)
-
-    save("Initial source")
-    preview_clock.edits = {
-        1: lambda: save("First save"),
-        2: lambda: save("Second save"),
-    }
-    calls = []
-    process = preview_clock.start()
-
-    def regenerate(
-        actual_store,
-        preview,
-        *,
-        watch_snapshot,
-        source_browser,
-        require_source_browser,
-        before_install,
-    ):
-        assert actual_store is store and preview is True
-        assert source_browser is True
-        assert require_source_browser is False
-        assert process.poll() is None
-        calls.append(("generate", preview_clock.monotonic()))
-        return generate(
-            actual_store,
-            preview,
-            watch_snapshot=watch_snapshot,
-            before_install=before_install,
-        )
-
-    commit = store.commit
-
-    def commit_projection(changes):
-        if store.path("frontend/resume.qmd") in changes:
-            assert process.poll() == -cms.signal.SIGTERM
-        return commit(changes)
-
-    def render(actual_store, executable):
-        assert actual_store is store and executable == "/bin/quarto"
-        assert process.poll() == -cms.signal.SIGTERM
-        calls.append(("pdf", preview_clock.monotonic()))
-
-    monkeypatch.setattr(cms, "generate", regenerate)
-    monkeypatch.setattr(store, "commit", commit_projection)
-    monkeypatch.setattr(cms, "render_resume_pdf", render)
-    assert cms.watch_preview(store, "/bin/quarto", process) is not None
-
-    assert [kind for kind, _ in calls] == ["generate", "pdf"]
-    assert calls[0][1] >= 1.0  # Half a second after the final save.
-    assert calls[1][1] == calls[0][1]
-
-
-@pytest.mark.parametrize("existing_page", [False, True])
-def test_preview_watcher_restarts_for_changed_source_pages(
-    browser_store, monkeypatch, preview_clock, existing_page
-):
-    from atlas import cms
-
-    store = browser_store
-    new_post(store)
-    file = store.path("projects/demo/main.py")
-    file.parent.mkdir(parents=True)
-    if existing_page:
-        file.write_text("# Old contents\n")
-        commit_sources(store, "projects/demo")
-    run(store, "post", "edit", "post/attention", "--code-path", "projects/demo")
-    generate(store, preview=True)
-    stale = store.path("frontend/_site-preview/posts/attention/source/main.py.html")
-    if existing_page:
-        stale.parent.mkdir(parents=True)
-        stale.write_text("Old rendered contents")
-    preview_clock.edits = {
-        1: lambda: (
-            file.write_text("print('sample')\n"),
-            commit_sources(store, "projects/demo"),
-            store.path(".gitignore").write_text("# refresh the source index\n"),
-        )
-    }
-    monkeypatch.setattr(cms, "render_resume_pdf", lambda *args: None)
-    assert cms.watch_preview(store, "/bin/quarto", preview_clock.start()) is not None
-    assert not stale.exists()
-    assert (
-        "sample"
-        in store.path("frontend/posts/attention/source/main.py.qmd").read_text()
-    )
-
-
-def test_preview_watcher_removes_newly_ignored_source_pages(
-    browser_store, monkeypatch, preview_clock
-):
-    from atlas import cms
-
-    store = browser_store
-    new_post(store)
-    file = store.path("projects/demo/README.md")
-    file.parent.mkdir(parents=True)
-    file.write_text("# Sample\n")
-    commit_sources(store, "projects/demo")
-    run(store, "post", "edit", "post/attention", "--code-path", "projects/demo")
-    generate(store, preview=True)
-    page = store.path("frontend/posts/attention/source/README.md.qmd")
-    assert page.is_file()
-    preview_clock.edits = {
-        1: lambda: store.path(".gitignore").write_text("/projects/demo/README.md\n")
-    }
-    monkeypatch.setattr(cms, "render_resume_pdf", lambda *args: None)
-    assert cms.watch_preview(store, "/bin/quarto", preview_clock.start()) is not None
-    assert not page.exists()
-
-
-def test_preview_watcher_ignores_generated_output_and_hidden_edits(
-    store, monkeypatch, preview_clock
-):
-    from atlas import cms
-
-    generated = store.path("frontend/assets/resume.pdf")
-    generated.parent.mkdir(parents=True, exist_ok=True)
-    hidden = store.path("content/.editor-save")
-    preview_clock.edits = {
-        1: lambda: generated.write_bytes(b"Updated download"),
-        2: lambda: hidden.write_text("Editor state"),
-    }
-    calls = []
-    monkeypatch.setattr(cms, "generate", lambda *_, **__: calls.append("generate"))
-    monkeypatch.setattr(cms, "render_resume_pdf", lambda *_: calls.append("pdf"))
-
-    assert cms.watch_preview(store, "/bin/quarto", preview_clock.start()) is None
-
-    assert calls == []
-    assert preview_clock.tick == preview_clock.stop
-
-
-@pytest.mark.parametrize("operation", ["create", "delete"])
-def test_preview_watcher_detects_source_creation_and_deletion(
-    store, monkeypatch, preview_clock, operation
-):
-    from atlas import cms
-
-    path = store.path("content/collections/new.md")
-    if operation == "delete":
-        path.write_text("Existing source")
-    preview_clock.edits = {
-        1: (
-            path.unlink
-            if operation == "delete"
-            else lambda: path.write_text("New source")
-        )
-    }
-    calls = []
-
-    def regenerate(*_, before_install, **__):
-        calls.append("generate")
-        before_install()
-
-    monkeypatch.setattr(cms, "generate", regenerate)
-    monkeypatch.setattr(cms, "render_resume_pdf", lambda *_: calls.append("pdf"))
-
-    assert cms.watch_preview(store, "/bin/quarto", preview_clock.start()) is not None
-
-    assert calls == ["generate", "pdf"]
-
-
-def test_preview_watcher_picks_up_draft_created_during_a_refresh(
-    store, monkeypatch, preview_clock
-):
-    from atlas import cms
-
-    path = store.path("content/posts/example.ipynb")
-    preview_clock.edits = {1: lambda: path.write_bytes(nb.dump(nb.notebook("Edited")))}
-    rendered = []
-
-    def render(actual_store, _):
-        rendered.append(actual_store.path("frontend/collections/second.qmd").exists())
-        if len(rendered) == 1:
-            actual_store.new("collection", "Second")
-
-    monkeypatch.setattr(cms, "render_resume_pdf", render)
-    snapshot = cms.watch_preview(store, "/bin/quarto", preview_clock.start())
-
-    assert rendered == [False]
-    assert "backend/collections/second.yaml" not in snapshot
-    snapshot = cms.watch_preview(store, "/bin/quarto", preview_clock.start(), snapshot)
-
-    assert rendered == [False, True]
-    assert snapshot == cms.preview_snapshot(store)
-
-
-@pytest.mark.parametrize("phase", ["install", "pdf"])
-@pytest.mark.parametrize("failure", ["validation", "os", "yaml", "exit"])
-def test_preview_restarts_after_refresh_error_if_quarto_was_stopped(
-    store, monkeypatch, preview_clock, phase, failure
-):
-    from atlas import cms
-
-    errors = {
-        "validation": ValueError("Invalid saved source"),
-        "os": OSError("Source temporarily unavailable"),
-        "yaml": cms.yaml.YAMLError("Malformed saved YAML"),
-        "exit": cms.typer.Exit(7),
-    }
-    path = store.path("content/resume.yaml")
-    profile = decode(path.read_bytes())
-    preview_clock.edits = {
-        1: lambda: path.write_bytes(encode(profile | {"summary": "Edited summary"}))
-    }
-    commit = Store.commit
-    failed = False
-
-    def commit_projection(actual_store, changes):
-        nonlocal failed
-        if (
-            phase == "install"
-            and preview_clock.processes
-            and store.path("frontend/resume.qmd") in changes
-            and not failed
-        ):
-            assert preview_clock.processes[-1].poll() == -cms.signal.SIGTERM
-            failed = True
-            raise errors[failure]
-        return commit(actual_store, changes)
-
-    def render(*_):
-        nonlocal failed
-        if phase == "pdf" and preview_clock.processes and not failed:
-            assert preview_clock.processes[-1].poll() == -cms.signal.SIGTERM
-            failed = True
-            raise errors[failure]
-
-    monkeypatch.setattr(Store, "commit", commit_projection)
-    monkeypatch.setattr(cms, "render_resume_pdf", render)
-    monkeypatch.setattr(cms, "quarto_executable", lambda: "/bin/quarto")
-    monkeypatch.setattr(cms.subprocess, "Popen", preview_clock.start)
-
-    result = invoke(store, "preview")
-
-    assert "Preview sync failed" in result.stderr
-    assert [process.returncode for process in preview_clock.processes] == [
-        -cms.signal.SIGTERM,
-        0,
-    ]
-
-
-def test_preview_restarts_on_same_port_for_each_saved_batch(
-    store, monkeypatch, preview_clock
-):
-    from atlas import cms
-
-    notebook = store.path("content/posts/example.ipynb")
-    profile_path = store.path("content/resume.yaml")
-    profile = decode(profile_path.read_bytes())
-    marker = store.path("frontend/_site-preview/atlas-preview-generation.json")
-    generations = []
-
-    def save(batch):
-        notebook.write_bytes(nb.dump(nb.notebook(f"Notebook batch {batch}")))
-        profile_path.write_bytes(encode(profile | {"summary": f"Résumé batch {batch}"}))
-
-    preview_clock.edits = {1: lambda: save(1), 6: lambda: save(2)}
-    monkeypatch.setattr(cms, "quarto_executable", lambda: "/bin/quarto")
-    rendered = []
-    commit = Store.commit
-    kill_group = cms.os.killpg
-
-    def stop_group(pid, signal):
-        assert not marker.exists()
-        kill_group(pid, signal)
-
-    def commit_projection(actual_store, changes):
-        if store.path("frontend/resume.qmd") in changes:
-            assert not marker.exists()
-        return commit(actual_store, changes)
-
-    def render(*_):
-        assert not marker.exists()
-        rendered.append(len(preview_clock.processes))
-
-    def start(args, cwd, *, start_new_session):
-        batch = len(preview_clock.processes)
-        assert cwd == store.root and start_new_session
-        generation = json.loads(marker.read_text())["generation"]
-        assert re.fullmatch(r"[0-9a-f]{32}", generation)
-        generations.append(generation)
-        assert args == [
-            "/bin/quarto",
-            "preview",
-            str(store.path("frontend")),
-            "--profile",
-            "preview",
-            "--output-dir",
-            "_site-preview",
-            "--port",
-            "4300",
-            "--render",
-            "none",
-            "--no-execute",
-            *(["--no-browser"] if batch else []),
-        ]
-        assert rendered[-1] == batch
-        if batch:
-            assert (
-                f"Notebook batch {batch}"
-                in store.path("frontend/posts/example.ipynb").read_text()
-            )
-            assert (
-                f"Résumé batch {batch}" in store.path("frontend/resume.qmd").read_text()
-            )
-        return preview_clock.start()
-
-    monkeypatch.setattr(cms.os, "killpg", stop_group)
-    monkeypatch.setattr(Store, "commit", commit_projection)
-    monkeypatch.setattr(cms, "render_resume_pdf", render)
-    monkeypatch.setattr(cms.subprocess, "Popen", start)
-    invoke(store, "preview", "--port", "4300")
-
-    assert [process.returncode for process in preview_clock.processes] == [
-        -cms.signal.SIGTERM,
-        -cms.signal.SIGTERM,
-        0,
-    ]
-    assert len(set(generations)) == 3
-    assert not marker.exists()
-    assert not store.path("frontend/_site/atlas-preview-generation.json").exists()
-
-
-@pytest.mark.parametrize("phase", ["validation", "staging"])
-def test_preview_watcher_recovers_from_malformed_authored_yaml(
-    store, monkeypatch, preview_clock, capsys, phase
-):
-    from atlas import cms
-
-    generate(store, True)
-    target = store.path("frontend/resume.qmd")
-    previous = target.read_bytes()
-    profile_path = store.path("content/resume.yaml")
-    summary = "A corrected summary from the editor."
-    valid_profile = encode(decode(profile_path.read_bytes()) | {"summary": summary})
-    if phase == "validation":
-        source = profile_path
-        valid_source = valid_profile
-        malformed_source = "summary: [unfinished YAML"
-    else:
-        source = store.path("frontend/_cms/resume-pdf.qmd")
-        valid_source = document({"format": "typst"}, "{{cms:summary}}")
-        malformed_source = "---\nformat: [unfinished YAML\n---\n"
-    marker = cms.preview_generation_marker(store)
-    cms.write_preview_generation(marker)
-    generation = marker.read_bytes()
-    process = preview_clock.start()
-    rendered = []
-
-    def verify_failed_save_preserves_output():
-        assert process.poll() is None
-        assert target.read_bytes() == previous
-        assert marker.read_bytes() == generation
-        assert rendered == []
-
-    def fix_save():
-        source.write_bytes(valid_source)
-        if phase == "staging":
-            profile_path.write_bytes(valid_profile)
-
-    preview_clock.stop = 16
-    preview_clock.edits = {
-        1: lambda: source.write_text(malformed_source),
-        8: verify_failed_save_preserves_output,
-        9: fix_save,
-    }
-    monkeypatch.setattr(
-        cms, "render_resume_pdf", lambda *_: rendered.append(target.read_text())
-    )
-
-    assert cms.watch_preview(store, "/bin/quarto", process) is not None
-
-    assert process.poll() == -cms.signal.SIGTERM
-    assert not marker.exists()
-    assert len(rendered) == 1
-    assert summary in rendered[0]
-    assert summary in target.read_text()
-    assert capsys.readouterr().err.strip()
-
-
-@pytest.mark.parametrize("timeout", [False, True])
-def test_preview_interrupt_terminates_child_and_kills_after_timeout(
-    store, monkeypatch, timeout
-):
-    from atlas import cms
-
-    calls = []
-    marker = store.path("frontend/_site-preview/atlas-preview-generation.json")
-
-    class Preview:
-        pid = 123
-
-        def poll(self):
-            return None
-
-        def wait(self, timeout=None):
-            calls.append("wait")
-            if timeout is not None and timeout_requested:
-                raise cms.subprocess.TimeoutExpired("quarto", timeout)
-            return 0
-
-    timeout_requested = timeout
-    process = Preview()
-    monkeypatch.setattr(cms.shutil, "which", lambda _: "/bin/quarto")
-    monkeypatch.setattr(
-        cms, "generate", lambda *_, **__: {"site": str(store.path("frontend"))}
-    )
-    monkeypatch.setattr(cms, "render_resume_pdf", lambda *_: None)
-    monkeypatch.setattr(cms.subprocess, "Popen", lambda *_, **__: process)
-
-    def kill_group(pid, sig):
-        assert pid == process.pid
-        assert not marker.exists()
-        calls.append(sig)
-
-    monkeypatch.setattr(cms.os, "killpg", kill_group)
-    monkeypatch.setattr(cms, "preview_group_running", lambda _: False)
-
-    def interrupt(
-        actual_store,
-        executable,
-        actual_process,
-        previous,
-        *,
-        source_browser,
-        generation,
-    ):
-        assert actual_store.root == store.root and actual_process is process
-        assert executable == "/bin/quarto"
-        assert source_browser is True
-        assert json.loads(marker.read_text())["generation"] == generation
-        assert marker.is_file()
-        raise KeyboardInterrupt
-
-    monkeypatch.setattr(cms, "watch_preview", interrupt)
-    invoke(store, "preview", code=130)
-
-    assert calls == (
-        [cms.signal.SIGTERM, "wait", cms.signal.SIGKILL, "wait"]
-        if timeout
-        else [cms.signal.SIGTERM, "wait"]
-    )
 
 
 @pytest.mark.parametrize("already_exited", [False, True])
