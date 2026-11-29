@@ -1,6 +1,6 @@
 id: post/week-1-introduction-to-ai-agents
 created_at: '2026-11-10T15:08:17.744606+00:00'
-updated_at: '2026-11-28T05:54:20.934545+00:00'
+updated_at: '2026-11-28T08:37:22.636437+00:00'
 status: published
 internal_notes: ''
 internal_todos: []
@@ -8,5 +8,5 @@ thumbnail_path: null
 source_path: content/posts/week-1-introduction-to-ai-agents.ipynb
 code_path: null
 related_post_ids: []
-source_digest: 522534545a72bb50733b1cf0076d843f536714ad2476c1cfede2b6cd722888ce
+source_digest: 54143b0e42396a5e1793796fb63e47f3c77c9cc8b8ac89346366fd6675883ef1
 metadata_digest: a297b354612adafe79c155f5e3188ea56a02cab51e03c407a4318d5dfc95f0c1
