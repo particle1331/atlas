@@ -629,6 +629,8 @@ Run `make build-pages` locally from a fresh checkout with Quarto and Gitleaks on
 rendered paths and UTF-8 contents before upload. It also rejects hidden or
 unrendered source files, links, Git-ignored frontend assets, and browser pages
 without a current CMS projection. Draft preview output stays outside the artifact.
+Quarto's static resource rule is scoped to `frontend/assets/`. Code browser
+pages from nested `assets/` directories are rendered as HTML, not copied as source.
 Use a full Git checkout, as the Pages workflow does, for accurate Code folder dates.
 
 #### Résumé PDF

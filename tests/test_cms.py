@@ -1691,6 +1691,46 @@ def test_pages_artifact_build_rejects_a_secret_introduced_by_render(
     not (shutil.which("quarto") and shutil.which("gitleaks")),
     reason="Quarto and Gitleaks are required",
 )
+def test_pages_artifact_build_copies_only_root_assets(git_store, monkeypatch):
+    from atlas import cms
+
+    store = git_store
+    frontend = Path(__file__).resolve().parents[1] / "frontend"
+    for relative in (
+        "_quarto.yml",
+        "_cms/code.qmd",
+        "assets/references.bib",
+        "assets/favicon.jpg",
+        "assets/styles.css",
+    ):
+        target = store.path(f"frontend/{relative}")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(frontend / relative, target)
+    store.path("frontend/index.qmd").write_text("# Home\n")
+    store.path("frontend/assets/download.txt").write_text("Unlinked static asset.\n")
+    source = store.path("code/demo/src/assets/logo.svg")
+    source.parent.mkdir(parents=True)
+    source.write_text('<svg xmlns="http://www.w3.org/2000/svg"/>\n')
+    commit_sources(store, "code/demo")
+    monkeypatch.setenv("QUARTO", shutil.which("quarto"))
+    monkeypatch.setattr(cms, "render_resume_pdf", lambda *_: None)
+
+    def render(command, *, cwd, stdout):
+        return subprocess.run(command, cwd=cwd, capture_output=True).returncode
+
+    monkeypatch.setattr(cms.subprocess, "call", render)
+    invoke(store, "build", "--for-pages")
+
+    output = store.path("frontend/_site")
+    assert (output / "assets/download.txt").is_file()
+    assert (output / "code/demo/src/assets/logo.svg.html").is_file()
+    assert not (output / "code/demo/src/assets/logo.svg.qmd").exists()
+
+
+@pytest.mark.skipif(
+    not (shutil.which("quarto") and shutil.which("gitleaks")),
+    reason="Quarto and Gitleaks are required",
+)
 def test_build_and_sync_remove_stale_source_from_both_render_profiles(
     git_store, monkeypatch
 ):

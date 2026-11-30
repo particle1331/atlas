@@ -8,7 +8,7 @@ project:
     - "collections/**/*.qmd"
     - "code/**/*.qmd"
   resources:
-    - assets/
+    - /assets/
 
 website:
   title: Ron Medina ∷ AI & ML
