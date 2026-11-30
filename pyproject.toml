@@ -42,11 +42,11 @@ dev = [
 
 [tool.isort]
 profile = "black"
-extend_skip_glob = ["projects/*"]
+extend_skip_glob = ["code/*"]
 
 [tool.black]
-extend-exclude = "/projects/"
+extend-exclude = "^/code/"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-norecursedirs = ["projects", ".*", "build", "dist", "venv", "{arch}"]
+norecursedirs = ["code", ".*", "build", "dist", "venv", "{arch}"]

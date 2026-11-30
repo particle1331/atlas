@@ -17,7 +17,7 @@ wheels/
 .env
 .env.*
 !.env.example
-!/projects/production-agentic-rag/week[3-7]/.env.test
+!/code/production-agentic-rag-week[3-7]/.env.test
 
 # Keep legacy local audit logs ignored.
 /.atlas/logs/
@@ -32,6 +32,8 @@ wheels/
 /frontend/resume.qmd
 /frontend/posts.qmd
 /frontend/collections.qmd
+/frontend/code.qmd
+/frontend/code/
 /frontend/assets/cms/
 /.pytest_cache/
 

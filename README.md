@@ -135,9 +135,9 @@ live in `backend/`. The build generates the Quarto copies. Start with
 | `backend/posts/<id>.yaml`, `backend/collections/<id>.yaml`, `backend/resume/<entry-id>.yaml` | CLI-managed IDs, metadata, source paths/digests, dates, publication, membership, ordering, notes and to-dos. |
 | `backend/cms.yaml` | CLI-managed storage schema. |
 | `content/images/` | Canonical imported images; use CLI image commands to copy and link them. |
-| `projects/` | Supporting project code, separate from post notebooks. See [supporting projects](projects/README.md) for versioned source and execution guidance. |
+| `code/<folder>/`, `code/metadata.yaml` | Flat supporting source folders and their public Code-tab descriptions and tags, separate from post notebooks. See [supporting code](code/README.md) for versioned source and execution guidance. |
 | `frontend/_cms/`, `frontend/index.qmd`, frontend configuration, theme/assets and `_metadata.yml` files | Editable site templates and presentation. |
-| `frontend/posts/*.ipynb`, `frontend/collections/*.qmd`, `frontend/{posts,collections,resume}.qmd`, `frontend/assets/cms/` | Ignored generated copies; recreate with CMS sync/build. |
+| `frontend/posts/*.ipynb`, `frontend/collections/*.qmd`, `frontend/{posts,collections,resume,code}.qmd`, `frontend/code/`, `frontend/assets/cms/` | Ignored generated copies; recreate with CMS sync/build. |
 | `frontend/_site/`, `frontend/_site-preview/`, `.atlas/cms/` | Ignored render output and CMS runtime/recovery files. |
 
 Commit both `content/` and `backend/`. Hand edits to notebooks, post metadata,
@@ -262,10 +262,19 @@ See [Images](#images) for importing and replacing figures, thumbnails and covers
 
 To add a 📁 `source` link to a post, run
 `uv run at cms post edit post/<id> --code-path PATH`. Use an existing project
-directory relative to the workspace root, such as `projects/my-project`.
+directory relative to the workspace root, such as `code/my-project`.
 
-The browser follows the post's publication status and shows eligible files up to
-1 MiB committed at `HEAD`, subject to Git ignore rules. Markdown opens as formatted
+The site's **Code** tab lets you search committed folders by name, filter by tag,
+and browse files without opening a post first. Create one folder directly under
+`code/` for each project and add its description and tags to `code/metadata.yaml`.
+Folders are sorted by the timestamp of the latest commit touching their contents
+(displayed as a UTC date). Post backlinks come from `code_path`: public builds
+link only to published posts, and previews include drafts. The code itself is
+public independently of post status, so put only source you intend to share under
+`code/`.
+
+The source browser shows eligible files up to 1 MiB committed at `HEAD`,
+subject to Git ignore rules. Markdown opens as formatted
 text with a **View source** link. Code is syntax-highlighted where available.
 Notebooks show code, Markdown and saved text or Markdown outputs without running
 a kernel. Relative links work for visible files and folders.
@@ -617,6 +626,7 @@ Run `make build-pages` locally from a fresh checkout with Quarto and Gitleaks on
 rendered paths and UTF-8 contents before upload. It also rejects hidden or
 unrendered source files, links, Git-ignored frontend assets, and browser pages
 without a current CMS projection. Draft preview output stays outside the artifact.
+Use a full Git checkout, as the Pages workflow does, for accurate Code folder dates.
 
 #### Résumé PDF
 

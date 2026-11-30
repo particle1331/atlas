@@ -1,19 +1,19 @@
 id: post/aap-19-query-rewriting-and-hypothetical-documents
 created_at: '2026-11-16T07:15:20.754106+00:00'
-updated_at: '2026-11-16T07:48:56.475512+00:00'
+updated_at: '2026-11-30T21:24:56.363994+00:00'
 status: draft
 internal_notes: |-
   Course scope: .atlas/plans/applied-ai-prototypes.md, AAP-19.
   Open gaps: G15.
-  Companion directory: projects/applied-ai-prototypes/aap19 (pinned references or documented missing implementation; no lesson adaptation).
+  Companion directory: code/aap19 (pinned references or documented missing implementation; no lesson adaptation).
   Reference audit: 678d9d0b579a72113c94a2d2f57671fd9f7f2a56; static findings, not reproduced results.
   Retain scope and unresolved questions in the single ordinary Markdown cell until substantive authoring replaces that content.
-  Import provenance: projects/applied-ai-prototypes/provenance.json.
+  Import provenance: code/applied-ai-prototypes-provenance.json.
   Reference status: imported; the import does not close authoring gaps and ran no prototype/API code.
 internal_todos: []
 thumbnail_path: null
 source_path: content/posts/aap-19-query-rewriting-and-hypothetical-documents.ipynb
-code_path: projects/applied-ai-prototypes/aap19
+code_path: code/aap19
 related_post_ids: []
-source_digest: ec4e7434c07af6d9f66a87035fac23af1bea2ac84105fd99c087c32d41970eef
+source_digest: 1d9ebad35a77c3b4f9e00483ffbfafd362197d422f91d18e8529a185c1372454
 metadata_digest: 06260fddf831a1b4d8b58a9832801e2e1106412b5c9c4f2a6b5201b8b16889d5

@@ -29,7 +29,7 @@ collections
 - kaggle comps?
 - priyam mazumdar playlists (e.g. pytorch, mytorch, triton, rl, audio)
 - mlx examples (whisper, stable diffusion) / https://github.com/ml-explore/mlx-examples
-- prod AI agents for generative media
 - pretraining llms / finetuning
+- llm from scratch course
 - reasoning models from scratch
-- datatalks club certs
+- datatalks club certs (ai native software dev, data engg, generative media)

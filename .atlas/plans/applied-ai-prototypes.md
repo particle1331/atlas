@@ -12,7 +12,7 @@ This is the authoring plan, not completed course content. It supersedes the temp
 | Scope | Maximize useful, forward-looking coverage; no fixed duration, post-count target or live-course schedule |
 | Organization | Conceptual dependencies, not six weekends or six equally sized units |
 | Outline location | Detailed authoring outlines and gap bookkeeping stay here; each draft gets one ordinary scope/code/limitations cell |
-| Companion projects | Root-relative paths such as `projects/applied-ai-prototypes/aap1`, containing pinned references or an explicit missing-implementation guide; authored adaptations remain separate |
+| Companion projects | Root-relative paths such as `code/aap1`, containing pinned references or an explicit missing-implementation guide; authored adaptations remain separate |
 | Gap handling | Repair, qualify or replace an example as its post is authored; do not repair the entire upstream repository first |
 | Publication | Planning does not authorize publication, deployment or paid API runs |
 
@@ -76,7 +76,7 @@ The seven system designs are substantive posts, not closing paragraphs. Each ide
 
 **Short description:** Treat LLM requests as fallible software operations and distinguish response validity, task correctness and repeatability.
 
-**Project code:** `projects/applied-ai-prototypes/aap1`
+**Project code:** `code/aap1`
 
 - Request/response boundaries and the division of responsibility between model and application.
 - Sampling variation, refusal, truncation, malformed output, missing information and service errors.
@@ -91,7 +91,7 @@ The seven system designs are substantive posts, not closing paragraphs. Each ide
 
 **Short description:** Compare direct, step-by-step and few-shot prompts on held-out tasks while measuring accuracy, latency and token cost.
 
-**Project code:** `projects/applied-ai-prototypes/aap2`
+**Project code:** `code/aap2`
 
 - Direct instructions, requested intermediate explanations and worked examples as different experimental conditions.
 - Parameterized tasks and reliable final-answer checks beyond familiar puzzles.
@@ -106,7 +106,7 @@ The seven system designs are substantive posts, not closing paragraphs. Each ide
 
 **Short description:** Compare JSON instructions, response schemas and domain checks to establish what each output constraint actually guarantees.
 
-**Project code:** `projects/applied-ai-prototypes/aap3`
+**Project code:** `code/aap3`
 
 - JSON requested in prose versus provider-supported response schemas.
 - Parsing, types, enums, cross-field constraints and semantic correctness.
@@ -121,7 +121,7 @@ The seven system designs are substantive posts, not closing paragraphs. Each ide
 
 **Short description:** Examine typed model judgements and the deterministic policies that consume them, using available Jev and Clairic source material.
 
-**Project code:** `projects/applied-ai-prototypes/aap4`
+**Project code:** `code/aap4`
 
 - Verify the source course's “System One” framing, product interfaces and actual evidence for their claims.
 - Typed classifications/scores versus downstream action policy.
@@ -136,7 +136,7 @@ The seven system designs are substantive posts, not closing paragraphs. Each ide
 
 **Short description:** Treat prompts as versioned behaviour and use labelled cases to inspect improvements, regressions and ambiguous requirements.
 
-**Project code:** `projects/applied-ai-prototypes/aap5`
+**Project code:** `code/aap5`
 
 - Drafting prompts from task definitions, evidence requirements, examples and consumer contracts.
 - Prompt/configuration versions, dataset versions, recorded responses and a regression harness.
@@ -151,7 +151,7 @@ The seven system designs are substantive posts, not closing paragraphs. Each ide
 
 **Short description:** Distinguish agreement under unsupported pressure from a warranted revision after new evidence.
 
-**Project code:** `projects/applied-ai-prototypes/aap6`
+**Project code:** `code/aap6`
 
 - Baseline answers, persuasive pushback and multi-turn state.
 - Matched pressure conditions: confidence, authority, emotional appeal and genuine correction.
@@ -166,7 +166,7 @@ The seven system designs are substantive posts, not closing paragraphs. Each ide
 
 **Short description:** Test whether rubric-guided revision improves concrete work rather than merely raising a model-generated score.
 
-**Project code:** `projects/applied-ai-prototypes/aap7`
+**Project code:** `code/aap7`
 
 - Rubric and free-form feedback on a shared initial design.
 - Iterative edits, stopping criteria and cost of additional critique rounds.
@@ -181,7 +181,7 @@ The seven system designs are substantive posts, not closing paragraphs. Each ide
 
 **Short description:** Design a fact-checking workflow that separates claims, evidence, support judgements and uncertainty.
 
-**Project code:** `projects/applied-ai-prototypes/aap8`
+**Project code:** `code/aap8`
 
 - Claim types, evidence sources, freshness, conflicting evidence and abstention requirements.
 - Claim decomposition, evidence interfaces, provenance and supported/contradicted/insufficient-evidence decisions.
@@ -198,7 +198,7 @@ The seven system designs are substantive posts, not closing paragraphs. Each ide
 
 **Short description:** Measure how names, descriptions and argument contracts affect tool selection and request correctness.
 
-**Project code:** `projects/applied-ai-prototypes/aap9`
+**Project code:** `code/aap9`
 
 - Distinguish names/descriptions from parameter structures; vary one contribution at a time.
 - Selection, argument validity, domain validity and no-tool decisions as separate outcomes.
@@ -213,7 +213,7 @@ The seven system designs are substantive posts, not closing paragraphs. Each ide
 
 **Short description:** Build a dispatcher that validates model requests and executes them under explicit application rules.
 
-**Project code:** `projects/applied-ai-prototypes/aap10`
+**Project code:** `code/aap10`
 
 - Parsing, validation, tool registries and operation/result correlation.
 - Trusted permissions, resource scopes, timeouts and structured results.
@@ -228,7 +228,7 @@ The seven system designs are substantive posts, not closing paragraphs. Each ide
 
 **Short description:** Inject tool failures and examine disclosure, partial success, recovery and duplicated side effects.
 
-**Project code:** `projects/applied-ai-prototypes/aap11`
+**Project code:** `code/aap11`
 
 - Deterministic success, timeout and unavailable-service injection.
 - API failure versus tool failure; error disclosure versus recovery.
@@ -243,7 +243,7 @@ The seven system designs are substantive posts, not closing paragraphs. Each ide
 
 **Short description:** Bind human approval to specific operations and distinguish confirmation, authorization and process isolation.
 
-**Project code:** `projects/applied-ai-prototypes/aap12`
+**Project code:** `code/aap12`
 
 - Proposed action, operator-visible evidence and review decisions.
 - Operation identity, arguments, environment, expiry and one-shot approval.
@@ -258,7 +258,7 @@ The seven system designs are substantive posts, not closing paragraphs. Each ide
 
 **Short description:** Test document-borne instructions against behavioural defences and independently enforced action boundaries.
 
-**Project code:** `projects/applied-ai-prototypes/aap13`
+**Project code:** `code/aap13`
 
 - Trusted instructions versus retrieved/supplied content; intended task and attacker goal.
 - No defence, literal filtering, model classification and prompt separation.
@@ -273,7 +273,7 @@ The seven system designs are substantive posts, not closing paragraphs. Each ide
 
 **Short description:** Examine why text denylists fail under transformations and how input policy differs from action authorization.
 
-**Project code:** `projects/applied-ai-prototypes/aap14`
+**Project code:** `code/aap14`
 
 - Literal SQL keyword blocking versus character substitution and other controlled transformations.
 - Normalization, decoded/semantic checks and benign false positives.
@@ -288,7 +288,7 @@ The seven system designs are substantive posts, not closing paragraphs. Each ide
 
 **Short description:** Probe instruction disclosure while separating observed model behaviour from unsupported explanations about its cause.
 
-**Project code:** `projects/applied-ai-prototypes/aap15`
+**Project code:** `code/aap15`
 
 - Dummy markers, direct extraction and code-framed extraction.
 - Controlled distractor length and repeated trials, without assuming that a short prompt fills the context window.
@@ -305,7 +305,7 @@ The seven system designs are substantive posts, not closing paragraphs. Each ide
 
 **Short description:** Compare chunking strategies using representative evidence labels and a stated retrieval/context budget.
 
-**Project code:** `projects/applied-ai-prototypes/aap16`
+**Project code:** `code/aap16`
 
 - Brief embedding/similarity and retrieval baseline sufficient for the experiment.
 - Fixed windows, adjacent-sentence grouping and parent/child expansion.
@@ -320,7 +320,7 @@ The seven system designs are substantive posts, not closing paragraphs. Each ide
 
 **Short description:** Derive rank fusion and test when combining lexical and embedding retrieval helps or hurts.
 
-**Project code:** `projects/applied-ai-prototypes/aap17`
+**Project code:** `code/aap17`
 
 - Actual lexical and learned-embedding baselines beside a labelled toy concept-space example.
 - Rank rather than raw-score combination; derive smoothing effects and missing-list contributions.
@@ -335,7 +335,7 @@ The seven system designs are substantive posts, not closing paragraphs. Each ide
 
 **Short description:** Compare pre- and post-filtering while separating query interpretation from trusted access restrictions.
 
-**Project code:** `projects/applied-ai-prototypes/aap18`
+**Project code:** `code/aap18`
 
 - Real retrieval under a candidate limit instead of a hand-selected naive result.
 - Extracted year/quarter constraints, ambiguous queries and partial/missing filters.
@@ -350,7 +350,7 @@ The seven system designs are substantive posts, not closing paragraphs. Each ide
 
 **Short description:** Compare original and generated retrieval queries, including cases where expansion improves ranking or changes the intended question.
 
-**Project code:** `projects/applied-ai-prototypes/aap19`
+**Project code:** `code/aap19`
 
 - Vocabulary mismatch, ambiguity and hypothesized evidence text.
 - Original-query embedding, query-to-query rewriting, and generation then embedding of a hypothetical document to retrieve real documents.
@@ -366,7 +366,7 @@ The seven system designs are substantive posts, not closing paragraphs. Each ide
 
 **Short description:** Examine candidate generation and joint query–document scoring while measuring ranking quality and computational cost separately.
 
-**Project code:** `projects/applied-ai-prototypes/aap20`
+**Project code:** `code/aap20`
 
 - Independent embeddings versus joint query/document scoring.
 - A genuine candidate-generation→reranking boundary with fixed candidate sets.
@@ -381,7 +381,7 @@ The seven system designs are substantive posts, not closing paragraphs. Each ide
 
 **Short description:** Distinguish retrieval misses, misuse of evidence, unsupported answers and misleading evaluation metrics.
 
-**Project code:** `projects/applied-ai-prototypes/aap21`
+**Project code:** `code/aap21`
 
 - A minimal retrieve → budgeted evidence assembly → grounded answer baseline, with actual-retrieval and oracle-evidence controls.
 - Known evidence availability and separate retrieval/generation checks.
@@ -397,7 +397,7 @@ The seven system designs are substantive posts, not closing paragraphs. Each ide
 
 **Short description:** Test when similar questions can reuse answers without violating correctness, freshness or access constraints.
 
-**Project code:** `projects/applied-ai-prototypes/aap22`
+**Project code:** `code/aap22`
 
 - Exact response caching, semantic answer reuse and provider prompt/context caching as different mechanisms.
 - Context-sensitive cache keys: tenant, authorization, source version, time, task and configuration.
@@ -412,7 +412,7 @@ The seven system designs are substantive posts, not closing paragraphs. Each ide
 
 **Short description:** Develop a large-corpus RAG design with explicit ingestion, indexing, access, freshness and capacity assumptions.
 
-**Project code:** `projects/applied-ai-prototypes/aap23`
+**Project code:** `code/aap23`
 
 - Corpus/chunk sizes, change rate, query load, authorization and latency requirements.
 - Ingestion, index build/update, partitioning, retrieval, reranking and grounded answer interfaces.
@@ -429,7 +429,7 @@ The seven system designs are substantive posts, not closing paragraphs. Each ide
 
 **Short description:** Implement a bounded repair loop and test why a runnable replacement is weaker evidence than preserved program behaviour.
 
-**Project code:** `projects/applied-ai-prototypes/aap24`
+**Project code:** `code/aap24`
 
 - Observe source/execution, propose a change and decide whether to accept it.
 - Whole-file model output, fence parsing and validation failures.
@@ -444,7 +444,7 @@ The seven system designs are substantive posts, not closing paragraphs. Each ide
 
 **Short description:** Build an explicit streaming agent loop with correct tool state, scheduling and termination.
 
-**Project code:** `projects/applied-ai-prototypes/aap25`
+**Project code:** `code/aap25`
 
 - Agent anatomy: model, harness, state, tools, observations and stopping policy.
 - Observe–act/ReAct representations and preservation of required provider message state.
@@ -460,7 +460,7 @@ The seven system designs are substantive posts, not closing paragraphs. Each ide
 
 **Short description:** Compare saved conversations with workflow recovery and examine when replay repeats an external effect.
 
-**Project code:** `projects/applied-ai-prototypes/aap26`
+**Project code:** `code/aap26`
 
 - Message history, execution state and operation/result records as different recovery inputs.
 - Crash-atomic writes, version checks and incomplete turns.
@@ -475,7 +475,7 @@ The seven system designs are substantive posts, not closing paragraphs. Each ide
 
 **Short description:** Compare unified-diff edits with whole-file repair using validation, behavioural tests and recoverable worktree changes.
 
-**Project code:** `projects/applied-ai-prototypes/aap27`
+**Project code:** `code/aap27`
 
 - Patch proposals, application context and actual changed lines.
 - Malformed/stale patches, partial application and failed fallback.
@@ -490,7 +490,7 @@ The seven system designs are substantive posts, not closing paragraphs. Each ide
 
 **Short description:** Use documented Claude Code behaviour to examine repository context, search, edits, permissions and delegation.
 
-**Project code:** `projects/applied-ai-prototypes/aap28`
+**Project code:** `code/aap28`
 
 - Version/date-stamped primary sources; documented behaviour versus inferred implementation.
 - Repository instructions, file reads, search and scoped context acquisition.
@@ -505,7 +505,7 @@ The seven system designs are substantive posts, not closing paragraphs. Each ide
 
 **Short description:** Turn a paper's definitions into implementation checks and separate execution feedback from algorithmic verification.
 
-**Project code:** `projects/applied-ai-prototypes/aap29`
+**Project code:** `code/aap29`
 
 - Paper ingestion, extraction, context limits and unresolved specification questions.
 - Isolation Forest tree/path-score definitions introduced briefly, not as a general ML detour.
@@ -522,7 +522,7 @@ The seven system designs are substantive posts, not closing paragraphs. Each ide
 
 **Short description:** Store facts across conversations and evaluate useful recall, missed recall and stale information.
 
-**Project code:** `projects/applied-ai-prototypes/aap30`
+**Project code:** `code/aap30`
 
 - Conversation state versus external persistence and scope.
 - Extraction, stored representation, provenance and runtime/sample fixtures.
@@ -537,7 +537,7 @@ The seven system designs are substantive posts, not closing paragraphs. Each ide
 
 **Short description:** Separate model-proposed fact actions from deterministic mutation and durable update semantics.
 
-**Project code:** `projects/applied-ai-prototypes/aap31`
+**Project code:** `code/aap31`
 
 - Fact identity, ADD/UPSERT/DELETE actions and schema/domain validation.
 - Duplicates, contradictions, provenance, deletion and missing/unknown actions.
@@ -552,7 +552,7 @@ The seven system designs are substantive posts, not closing paragraphs. Each ide
 
 **Short description:** Compare eviction, summary compression and retrieval under an explicit total-input budget.
 
-**Project code:** `projects/applied-ai-prototypes/aap32`
+**Project code:** `code/aap32`
 
 - Instructions, messages, tool schemas/results and retained state in actual token accounting.
 - Derive cumulative history-resend cost under stated payload assumptions.
@@ -567,7 +567,7 @@ The seven system designs are substantive posts, not closing paragraphs. Each ide
 
 **Short description:** Define typed specialist interfaces and test what they enforce beyond a model's formatted output.
 
-**Project code:** `projects/applied-ai-prototypes/aap33`
+**Project code:** `code/aap33`
 
 - Single-worker baseline and reasons to separate tools, context or responsibilities.
 - Planner/researcher/writer contracts, validation and task ownership.
@@ -582,7 +582,7 @@ The seven system designs are substantive posts, not closing paragraphs. Each ide
 
 **Short description:** Build a staged skill executor and separate validated workflow structure from evidence-backed work.
 
-**Project code:** `projects/applied-ai-prototypes/aap34`
+**Project code:** `code/aap34`
 
 - Declarative steps, selected context, JSON schemas and retry handling.
 - Fixed workflow versus an agent choosing its next operation.
@@ -597,7 +597,7 @@ The seven system designs are substantive posts, not closing paragraphs. Each ide
 
 **Short description:** Compare bounded parallel research with serial and single-worker baselines on quality, evidence and execution cost.
 
-**Project code:** `projects/applied-ai-prototypes/aap35`
+**Project code:** `code/aap35`
 
 - Task decomposition, task-type/count validation and genuine independence.
 - Fork–join execution, concurrency bounds, cancellation and partial results.
@@ -612,7 +612,7 @@ The seven system designs are substantive posts, not closing paragraphs. Each ide
 
 **Short description:** Diagnose cyclic handoffs and stalled workflows with explicit state, progress checks and bounded execution.
 
-**Project code:** `projects/applied-ai-prototypes/aap36`
+**Project code:** `code/aap36`
 
 - Distinguish long work, repeated routing, livelock and blocked wait-for deadlock.
 - Reproduce circular refund/shipping prerequisites and the missing transition.
@@ -627,7 +627,7 @@ The seven system designs are substantive posts, not closing paragraphs. Each ide
 
 **Short description:** Design an incident workflow with evidence collection, scoped actions, human review and recoverable remediation.
 
-**Project code:** `projects/applied-ai-prototypes/aap37`
+**Project code:** `code/aap37`
 
 - Trusted telemetry, service ownership, incident/task model and permitted actions.
 - Diagnosis/proposal specialists separated from an authorized executor.
@@ -644,7 +644,7 @@ The seven system designs are substantive posts, not closing paragraphs. Each ide
 
 **Short description:** Build a versioned evaluation set and choose checks that measure required application behaviour.
 
-**Project code:** `projects/applied-ai-prototypes/aap38`
+**Project code:** `code/aap38`
 
 - Task specification, representative sampling, stratification, provenance and held-out cases.
 - Exact/domain checks, retrieval metrics, task success, rubric/semantic judges and abstention.
@@ -659,7 +659,7 @@ The seven system designs are substantive posts, not closing paragraphs. Each ide
 
 **Short description:** Tie code-review findings to inspected changes and evaluate them against independently checked defects and benign cases.
 
-**Project code:** `projects/applied-ai-prototypes/aap39`
+**Project code:** `code/aap39`
 
 - Diff/repository scope, invariants and evidence required for a finding.
 - Actual static tools/tests plus targeted model analysis, not reports from repository names.
@@ -674,7 +674,7 @@ The seven system designs are substantive posts, not closing paragraphs. Each ide
 
 **Short description:** Design a documentation-update workflow with source provenance, reviewable changes and independently checked updates.
 
-**Project code:** `projects/applied-ai-prototypes/aap40`
+**Project code:** `code/aap40`
 
 - Clarify “Self-Updating AI Doc + Externalized Platform” from enrolled material before inventing a platform boundary.
 - Versioned truth, externalized documents/state and change detection.
@@ -689,7 +689,7 @@ The seven system designs are substantive posts, not closing paragraphs. Each ide
 
 **Short description:** Compare one-off generated scripts with reusable tools while testing contracts, containment and actual task benefit.
 
-**Project code:** `projects/applied-ai-prototypes/aap41`
+**Project code:** `code/aap41`
 
 - What the source calls self-evolving: code generation and runtime registry changes.
 - One-shot execution versus registration/reuse; provenance and versions.
@@ -704,7 +704,7 @@ The seven system designs are substantive posts, not closing paragraphs. Each ide
 
 **Short description:** Measure provider prompt/context cache behaviour and derive costs for a specified workload.
 
-**Project code:** `projects/applied-ai-prototypes/aap42`
+**Project code:** `code/aap42`
 
 - Explicit/implicit provider caching under verified current rules, distinct from AAP-22 answer reuse.
 - Stable prefixes, changed content, TTL, observed hits and cleanup.
@@ -719,7 +719,7 @@ The seven system designs are substantive posts, not closing paragraphs. Each ide
 
 **Short description:** Trace model, retrieval and tool work and compare observed usage with estimates and operational decisions.
 
-**Project code:** `projects/applied-ai-prototypes/aap43`
+**Project code:** `code/aap43`
 
 - Request/operation correlation across models, retrievers, workers, tools and retries.
 - Local simulation versus emitted spans versus confirmed backend delivery.
@@ -734,7 +734,7 @@ The seven system designs are substantive posts, not closing paragraphs. Each ide
 
 **Short description:** Translate requests into validated workflows with explicit execution, review, recovery and resource limits.
 
-**Project code:** `projects/applied-ai-prototypes/aap44`
+**Project code:** `code/aap44`
 
 - Constrained workflow representation, ambiguity resolution and proposal versus authorization.
 - Tool registry, typed dependencies, scheduling and durable state.
@@ -893,8 +893,8 @@ The course plan and draft records were merged into `master` before the reference
 | Item | Import scope |
 |---|---|
 | Reference revision | `678d9d0b579a72113c94a2d2f57671fd9f7f2a56` |
-| Directory layout | `projects/applied-ai-prototypes/aapN/reference/<upstream-folder>/`, with an authored guide outside `reference/` |
-| Provenance | `projects/applied-ai-prototypes/provenance.json`: actual post IDs, source folders, Git blob IDs, SHA-256 checksums, modes and explicit omissions |
+| Directory layout | `code/aapN/reference/<upstream-folder>/`, with an authored guide outside `reference/` |
+| Provenance | `code/applied-ai-prototypes-provenance.json`: actual post IDs, source folders, Git blob IDs, SHA-256 checksums, modes and explicit omissions |
 | Available source | 284 file copies across 39 reference-bearing companion projects; repeated source examples are independent pinned copies |
 | Missing implementations | AAP-8, AAP-22, AAP-37, AAP-40 and AAP-44 contain guides only, with no invented placeholder code |
 | Partial coverage | Jev does not establish Clairic; patch/search references do not implement Claude Code; diagnostics/workflow examples do not implement the full large-scale RAG or code-review designs |
@@ -911,7 +911,7 @@ The project guide documents the distinction between imported reference code, cap
 1. Re-read the relevant outline, source mapping and gaps. Inspect pinned source and current primary documentation before fixing the post's claim.
 2. Create or reconcile exactly 44 draft posts through the CMS, with the planned title and short description, and add them to the draft collection in numeric order. Obtain actual immutable IDs and preserve their filenames thereafter. Each notebook gets exactly one ordinary, learner-facing Markdown cell for topics, planned companion-code responsibilities, and known limitations. Do not present this scope as a completed lesson or add code/output cells at this stage.
 3. Keep detailed authoring outlines and private gap bookkeeping here and in CMS notes. The single draft cell states substantive scope and unresolved limitations; it is not a private task list, generated navigation or front matter. Keep managed `code_path` pointed at the actual companion directory and accurately distinguish imported references, missing implementations and later authored code in its guide and the post.
-4. Read `projects/README.md` before imports/adaptations. Keep pinned reference material unchanged and separate from maintained implementations; document provenance and deliberate deviations.
+4. Read `code/README.md` before imports/adaptations. Keep pinned reference material unchanged and separate from maintained implementations; document provenance and deliberate deviations.
 5. Develop a small implementation/experiment that answers the actual question. Use deterministic offline tests for dispatch/state/control mechanics and deliberate model calls only for model-dependent evidence. Do not execute upstream/generated shell or Python on the host merely to collect output.
 6. Record fixtures/datasets, models/configuration, repetitions, errors and relevant usage. Distinguish source illustrations, our adaptations, measured results and unresolved questions.
 7. Close each assigned gap with evidence, a narrowed claim or an explicit replacement/deferral. Do not repair unrelated prototypes or silently drop useful coverage.

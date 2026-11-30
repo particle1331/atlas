@@ -1,19 +1,19 @@
 id: post/aap-22-semantic-caching-and-answer-reuse
 created_at: '2026-11-16T07:15:23.673290+00:00'
-updated_at: '2026-11-16T07:48:58.863372+00:00'
+updated_at: '2026-11-30T21:25:13.695473+00:00'
 status: draft
 internal_notes: |-
   Course scope: .atlas/plans/applied-ai-prototypes.md, AAP-22.
   Open gaps: G31.
-  Companion directory: projects/applied-ai-prototypes/aap22 (pinned references or documented missing implementation; no lesson adaptation).
+  Companion directory: code/aap22 (pinned references or documented missing implementation; no lesson adaptation).
   Reference audit: 678d9d0b579a72113c94a2d2f57671fd9f7f2a56; static findings, not reproduced results.
   Retain scope and unresolved questions in the single ordinary Markdown cell until substantive authoring replaces that content.
-  Import provenance: projects/applied-ai-prototypes/provenance.json.
+  Import provenance: code/applied-ai-prototypes-provenance.json.
   Reference status: no_matching_implementation; the import does not close authoring gaps and ran no prototype/API code.
 internal_todos: []
 thumbnail_path: null
 source_path: content/posts/aap-22-semantic-caching-and-answer-reuse.ipynb
-code_path: projects/applied-ai-prototypes/aap22
+code_path: code/aap22
 related_post_ids: []
-source_digest: 0e72ca66a62b6c809b4bed93b36d61c52300a6395994fad960189853e6dec5d3
+source_digest: 976b86711e0cfae69f3e05d6f4cd3b5098349554e21f58bd57cdf10a0f684014
 metadata_digest: e0a979cd225ab33e704b9f7648c9497414c6e351e775dd99bc641a4992637aea

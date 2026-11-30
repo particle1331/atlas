@@ -10,6 +10,7 @@ import tempfile
 from collections.abc import Callable
 from copy import deepcopy
 from datetime import datetime, timezone
+from html import escape
 from pathlib import Path, PurePosixPath
 from urllib.parse import quote, unquote, urlsplit, urlunsplit
 from uuid import uuid4
@@ -19,10 +20,16 @@ import yaml
 from atlas import cms_notebooks as nb
 from atlas.cms_source import (
     PRIVATE_NAME,
+    CodeFolder,
     SourceBrowserUnavailable,
+    display_path,
     ignored_source_paths,
+    literal_title,
+    raw_html,
     secret_findings,
-    source_files,
+    source_page,
+    source_projection,
+    write_file_tree,
     write_source_browser,
 )
 from atlas.cms_store import (
@@ -434,16 +441,25 @@ def prune_empty_source_dirs(browser: Path):
                 raise
 
 
-def prune_source_output(store: Store, *, preview_only: bool, invalidated: set[Path]):
+def prune_source_output(
+    store: Store, *, preview: bool, preview_only: bool, invalidated: set[Path]
+):
     """Invalidate rendered browser pages even when sync runs without Quarto."""
     frontend = store.path("frontend")
     outputs = ("_site-preview",) if preview_only else ("_site", "_site-preview")
     for output in outputs:
-        posts = store.path(f"frontend/{output}/posts")
-        for post in posts.iterdir() if posts.is_dir() else ():
-            if post.is_symlink() or not post.is_dir():
-                continue
-            browser = post / "source"
+        site = store.path(f"frontend/{output}")
+        posts = site / "posts"
+        # The two profiles can show different post backlinks for the same
+        # folder. Changing one projection must not invalidate the other site.
+        code_profile = output == ("_site-preview" if preview else "_site")
+        browsers = [site / "code"] if code_profile else []
+        browsers.extend(
+            post / "source"
+            for post in (posts.iterdir() if posts.is_dir() else ())
+            if not post.is_symlink() and post.is_dir()
+        )
+        for browser in browsers:
             if browser.is_symlink():
                 browser.unlink()
                 continue
@@ -451,8 +467,7 @@ def prune_source_output(store: Store, *, preview_only: bool, invalidated: set[Pa
                 if path.is_symlink():
                     path.unlink()
                 elif path.is_file():
-                    projection = frontend / "posts" / post.name / path.relative_to(post)
-                    projection = projection.with_suffix(".qmd")
+                    projection = (frontend / path.relative_to(site)).with_suffix(".qmd")
                     try:
                         stale = (
                             path.suffix != ".html"
@@ -464,6 +479,8 @@ def prune_source_output(store: Store, *, preview_only: bool, invalidated: set[Pa
                     if stale:
                         path.unlink(missing_ok=True)
             prune_empty_source_dirs(browser)
+        if code_profile and frontend / "code.qmd" in invalidated:
+            (site / "code.html").unlink(missing_ok=True)
 
 
 def verify_pages_artifact(store: Store):
@@ -500,7 +517,7 @@ def verify_pages_artifact(store: Store):
                     raise ValueError(
                         "GitHub Pages output contains an unrendered source file."
                     )
-                if (
+                if relative.parts[0] == "code" or (
                     len(relative.parts) >= 4
                     and relative.parts[0] == "posts"
                     and relative.parts[2] == "source"
@@ -535,6 +552,140 @@ def verify_pages_artifact(store: Store):
         raise ValueError(
             f"GitHub Pages verification found possible secrets in {len(blocked)} output path(s)."
         )
+
+
+def code_catalog(
+    store: Store,
+    stage: Path,
+    folders: list[CodeFolder],
+    posts: list[dict],
+    *,
+    available: bool,
+):
+    """Project the folder index and read-only file trees with visible backlinks."""
+    template = store.path("frontend/_cms/code.qmd")
+    meta, body = split_document(template.read_text())
+    catalog_meta = store.path("code/metadata.yaml")
+    metadata = decode(catalog_meta.read_bytes()) if catalog_meta.is_file() else {}
+    if any(
+        not isinstance(name, str)
+        or not isinstance(fields, dict)
+        or fields.keys() - {"description", "tags"}
+        or not isinstance(fields.get("description", ""), str)
+        or not isinstance(fields.get("tags", []), list)
+        or any(
+            not isinstance(tag, str) or not tag.strip()
+            for tag in fields.get("tags", [])
+        )
+        for name, fields in metadata.items()
+    ):
+        raise ValueError(
+            "code/metadata.yaml must map each folder name to a plain-text description and/or a list of tags."
+        )
+    linked_posts: dict[PurePosixPath, list[dict]] = {}
+    for post in posts:
+        if post["code_path"] is not None:
+            parts = PurePosixPath(post["code_path"]).parts
+            if len(parts) >= 2 and parts[0] == "code":
+                linked_posts.setdefault(PurePosixPath(*parts[:2]), []).append(post)
+    rows = []
+    all_tags: set[str] = set()
+    for folder in folders:
+        name = folder.path.name
+        relative = source_page(PurePosixPath(name))
+        fields = metadata.get(name, {})
+        description = escape(fields.get("description", ""))
+        tags = sorted(
+            {tag.strip() for tag in fields.get("tags", [])},
+            key=lambda tag: (tag.casefold(), tag),
+        )
+        all_tags.update(tags)
+        badges = " ".join(
+            f'<span class="badge rounded-pill text-bg-secondary" data-code-tag>{escape(tag)}</span>'
+            for tag in tags
+        )
+        posts_for_folder = sorted(
+            linked_posts.get(folder.path, []),
+            key=lambda post: (post["title"].casefold(), post["id"]),
+        )
+        links = [
+            (
+                f'{post["id"].split("/")[1]}.html',
+                escape(post["title"]),
+            )
+            for post in posts_for_folder
+        ]
+        backlinks = ", ".join(
+            f'<a href="../../posts/{href}">{title}</a>' for href, title in links
+        )
+        index_links = ", ".join(
+            f'<a href="./posts/{href}">{title}</a>' for href, title in links
+        )
+        date = datetime.fromtimestamp(folder.modified, timezone.utc).date().isoformat()
+        rows.append(
+            f'<tr><td><time datetime="{date}">{date}</time></td>'
+            f'<th scope="row"><a href="./code/{relative}/index.html">'
+            f"<code>{escape(display_path(name))}</code></a></th>"
+            f'<td>{description or "—"}</td>'
+            f'<td>{badges or "—"}</td>'
+            f'<td>{index_links or "—"}</td></tr>'
+        )
+        intro = ["[← All code folders](../../code.html)"]
+        if description:
+            intro.append(raw_html(f"<p>{description}</p>"))
+        if badges:
+            intro.append(raw_html(f"<p>Tags: {badges}</p>"))
+        if backlinks:
+            intro.append(raw_html(f"<p>Referenced by: {backlinks}</p>"))
+        write_file_tree(
+            stage / "code" / relative,
+            folder.files,
+            title=literal_title(PurePosixPath(name)),
+            intro=intro,
+        )
+    search = (
+        '<label for="code-folder-search" class="visually-hidden">Search folder names</label>'
+        '<input type="search" class="form-control" id="code-folder-search" '
+        'placeholder="Search folder names…" '
+        + ('aria-controls="code-folder-list"' if rows else "disabled")
+        + ">"
+    )
+    if rows:
+        tags_filter = ""
+        if all_tags:
+            options = "".join(
+                f'<option value="{escape(tag)}">{escape(tag)}</option>'
+                for tag in sorted(all_tags, key=lambda tag: (tag.casefold(), tag))
+            )
+            tags_filter = (
+                '<label for="code-tag-filter" class="visually-hidden">Filter by tag</label>'
+                '<select id="code-tag-filter" class="form-select w-auto" aria-controls="code-folder-list">'
+                '<option value="">All tags</option>' + options + "</select>"
+            )
+        listing = raw_html(
+            '<div id="code-folder-controls" class="mb-3 flex-wrap gap-2" hidden>'
+            + search
+            + tags_filter
+            + "</div>"
+            + '<div class="table-responsive">'
+            '<table class="table table-striped" id="code-folder-list">'
+            '<thead><tr><th scope="col">Last modified</th><th scope="col">Folder</th>'
+            '<th scope="col">Description</th><th scope="col">Tags</th>'
+            '<th scope="col">Referenced by</th></tr></thead>'
+            "<tbody>\n" + "\n".join(rows) + "\n</tbody></table></div>"
+            '<p id="code-folder-empty" role="status" hidden>No matching folders.</p>'
+            '<script src="assets/code-listing.js" defer></script>'
+        )
+    else:
+        message = (
+            "No committed code folders to search yet."
+            if available
+            else "The source browser is unavailable in this build."
+        )
+        listing = raw_html(f'<div class="mb-3">{search}</div>') + "\n\n" + message
+    (stage / "code.qmd").write_bytes(
+        document(meta, body.replace("{{cms:code}}", listing))
+    )
 
 
 def generate(
@@ -599,10 +750,15 @@ def generate(
             store.references(record)
             if not preview:
                 store.ready(record)
-        browsers = {}
+        browsers, folders = {}, []
+        catalog = store.path("frontend/_cms/code.qmd").is_file()
+        source_available = False
         if source_browser:
             try:
-                browsers = source_files(store, selected_posts)
+                browsers, folders = source_projection(
+                    store, selected_posts, catalog=catalog
+                )
+                source_available = True
             except SourceBrowserUnavailable as error:
                 if require_source_browser:
                     raise
@@ -616,13 +772,17 @@ def generate(
                     "Companion source disabled because its inputs could not be read."
                 )
         site = store.path("frontend")
+        folder_pages = {
+            folder.path: source_page(PurePosixPath(folder.path.name))
+            for folder in folders
+        }
         stage = Path(
             tempfile.mkdtemp(prefix="projection-", dir=store.path(".atlas/cms"))
         )
         try:
             # Stage only new projections. The existing generated pages and
             # static frontend assets do not need to be copied on every sync.
-            for directory in ("posts", "collections"):
+            for directory in ("posts", "collections", "code"):
                 (stage / directory).mkdir()
             (stage / "assets/cms").mkdir(parents=True)
             for record in selected_posts + selected_collections:
@@ -667,8 +827,17 @@ def generate(
                             item["source"] = projected.splitlines(keepends=True)
                 meta = public_meta(record)
                 files = browsers.get(record["id"])
-                if files is not None:
+                folder_page = (
+                    folder_pages.get(PurePosixPath(record["code_path"]))
+                    if record["code_path"]
+                    else None
+                )
+                href = None
+                if folder_page is not None:
+                    href = f"../code/{folder_page}/index.html"
+                elif files is not None:
                     href = write_source_browser(stage, record, files)
+                if href is not None:
                     shortcut = f"[📁 `source`]({href}){{.source-browser-link}}"
                     meta["margin-header"] = shortcut
                     # Quarto hides the margin sidebar below the md breakpoint.
@@ -715,6 +884,14 @@ def generate(
                 (
                     stage / "collections" / f"{record['id'].split('/')[1]}.qmd"
                 ).write_bytes(document(public_meta(record), "\n\n".join(lines)))
+            if catalog:
+                code_catalog(
+                    store,
+                    stage,
+                    folders,
+                    selected_posts,
+                    available=source_available,
+                )
             for page, contents in (
                 ("posts", "posts/*.ipynb"),
                 ("collections", "collections/*.qmd"),
@@ -777,7 +954,7 @@ def generate(
             # Install complete generated files together through the recoverable
             # writer. Templates, configuration and authored notebooks stay put.
             generated = {}
-            for directory in ("posts", "collections", "assets/cms"):
+            for directory in ("posts", "collections", "code", "assets/cms"):
                 for path in (stage / directory).rglob("*"):
                     if path.is_file():
                         target = store.path(
@@ -793,6 +970,10 @@ def generate(
                         generated[path] = None
             for page in ("resume.qmd", "posts.qmd", "collections.qmd"):
                 generated[store.path("frontend/" + page)] = (stage / page).read_bytes()
+            if catalog or (site / "code.qmd").exists():
+                generated[store.path("frontend/code.qmd")] = (
+                    (stage / "code.qmd").read_bytes() if catalog else None
+                )
             generated[store.path(".atlas/cms/resume.qmd")] = document(
                 pdf_meta, pdf_body
             )
@@ -802,8 +983,12 @@ def generate(
             for browser in (site / "posts").glob("*/source"):
                 if not browser.is_symlink():
                     prune_empty_source_dirs(browser)
+            prune_empty_source_dirs(store.path("frontend/code"))
             prune_source_output(
-                store, preview_only=not source_browser, invalidated=invalidated
+                store,
+                preview=preview,
+                preview_only=not source_browser,
+                invalidated=invalidated,
             )
         finally:
             if stage.exists():

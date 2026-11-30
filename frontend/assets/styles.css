@@ -106,6 +106,22 @@ code {
   text-decoration: none;
 }
 
+#code-folder-search {
+  max-inline-size: 24rem;
+}
+
+#code-folder-controls:not([hidden]) {
+  display: flex;
+}
+
+#code-folder-list time {
+  white-space: nowrap;
+}
+
+#code-folder-list th[scope="row"] {
+  overflow-wrap: anywhere;
+}
+
 .source-tree,
 .source-preview {
   border: 1px solid var(--bs-border-color);

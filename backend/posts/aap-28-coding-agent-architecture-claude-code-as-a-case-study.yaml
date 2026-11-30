@@ -1,19 +1,19 @@
 id: post/aap-28-coding-agent-architecture-claude-code-as-a-case-study
 created_at: '2026-11-16T07:15:29.919907+00:00'
-updated_at: '2026-11-16T07:49:04.092770+00:00'
+updated_at: '2026-11-30T21:25:33.206605+00:00'
 status: draft
 internal_notes: |-
   Course scope: .atlas/plans/applied-ai-prototypes.md, AAP-28.
   Open gaps: G27, G30, G33.
-  Companion directory: projects/applied-ai-prototypes/aap28 (pinned references or documented missing implementation; no lesson adaptation).
+  Companion directory: code/aap28 (pinned references or documented missing implementation; no lesson adaptation).
   Reference audit: 678d9d0b579a72113c94a2d2f57671fd9f7f2a56; static findings, not reproduced results.
   Retain scope and unresolved questions in the single ordinary Markdown cell until substantive authoring replaces that content.
-  Import provenance: projects/applied-ai-prototypes/provenance.json.
+  Import provenance: code/applied-ai-prototypes-provenance.json.
   Reference status: imported; the import does not close authoring gaps and ran no prototype/API code.
 internal_todos: []
 thumbnail_path: null
 source_path: content/posts/aap-28-coding-agent-architecture-claude-code-as-a-case-study.ipynb
-code_path: projects/applied-ai-prototypes/aap28
+code_path: code/aap28
 related_post_ids: []
-source_digest: 160a9b28cc2e1da5cf7296b7ebaf3d44d5d1855fc7a6a6d51f42274ae357977b
+source_digest: e87a8e0cf0ae569f7c0fadc4872effc52ba01c4b9f1a5279864c6213e00e5c2e
 metadata_digest: de88e4a22a5bcc2101a44615a44f771157bb3297a419383955a6db9c2691a4ee

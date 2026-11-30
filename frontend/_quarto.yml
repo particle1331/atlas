@@ -6,6 +6,7 @@ project:
     - "posts/**/*.qmd"
     - "posts/**/*.ipynb"
     - "collections/**/*.qmd"
+    - "code/**/*.qmd"
   resources:
     - assets/
 
@@ -25,6 +26,8 @@ website:
         text: posts
       - href: collections.qmd
         text: collections
+      - href: code.html
+        text: code
     right:
       - icon: github
         href: https://github.com/particle1331/watchtower/tree/main/src/watchtower
@@ -46,4 +49,3 @@ format:
 
 execute:
   enabled: false
-

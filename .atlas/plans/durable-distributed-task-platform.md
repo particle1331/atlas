@@ -518,7 +518,7 @@ checkpoints. No Azure resources should be created merely to write this plan.
 **Learn:** how a task travels from API submission to a visible result.
 
 - Create a separate supporting project, provisionally
-  `projects/durable-task-platform/`, with its own environment and README.
+  `code/durable-task-platform/`, with its own environment and README.
   Do not add platform dependencies to Atlas's root environment.
 - Compose PostgreSQL, RabbitMQ, API, and one worker. Add Azurite as an optional
   artifact-storage profile/example; basic numeric/date tasks must work without it.

@@ -985,6 +985,99 @@ def commit_sources(store, *paths):
     )
 
 
+def test_code_catalog_source_browser_lists_committed_folders_with_visible_backlinks(
+    git_store, monkeypatch
+):
+    store = git_store
+    template = Path(__file__).resolve().parents[1] / "frontend/_cms/code.qmd"
+    shutil.copyfile(template, store.path("frontend/_cms/code.qmd"))
+    store.path(".gitignore").write_text("/code/ignored/\n")
+    for name in ("alpha", "ignored", ".hidden", "credentials", "local", "site_libs"):
+        folder = store.path(f"code/{name}")
+        folder.mkdir(parents=True)
+        (folder / "script.py").write_text("print('original')\n")
+    monkeypatch.setenv("GIT_COMMITTER_DATE", "2025-01-01T00:00:00Z")
+    commit_sources(
+        store,
+        "code/alpha",
+        "code/ignored",
+        "code/.hidden",
+        "code/credentials",
+        "code/site_libs",
+    )
+    folder = store.path("code/zeta/nested")
+    folder.mkdir(parents=True)
+    (folder / "script.py").write_text("print('committed')\n")
+    # Use deterministic Git dates rather than relying on filesystem timestamps.
+    monkeypatch.setenv("GIT_COMMITTER_DATE", "2025-02-01T00:00:00Z")
+    commit_sources(store, "code/zeta")
+    (folder / "script.py").write_text("print('uncommitted')\n")
+    store.path("code/metadata.yaml").write_text(
+        'zeta:\n  description: "<b>A description</b>"\n  tags: [Python, "R&D"]\n'
+        "alpha:\n  tags: [Python]\nlocal:\n  tags: [Hidden]\n"
+    )
+    run(store, "post", "edit", "post/example", "--code-path", "code/zeta")
+    run(store, "post", "new", "Draft code reference")
+    run(
+        store,
+        "post",
+        "edit",
+        "post/draft-code-reference",
+        "--code-path",
+        "code/zeta/nested",
+    )
+
+    generate(store)
+    index = store.path("frontend/code.qmd").read_text()
+    assert index.index("./code/zeta/index.html") < index.index(
+        "./code/alpha/index.html"
+    )
+    assert 'datetime="2025-02-01"' in index
+    assert "&lt;b&gt;A description&lt;/b&gt;" in index
+    assert "./posts/example.html" in index
+    assert "./code/file~site_libs/index.html" in index
+    assert store.path("frontend/code/file~site_libs/index.qmd").is_file()
+    assert "draft-code-reference" not in index
+    assert "code-folder-search" in index
+    assert 'id="code-tag-filter"' in index
+    assert index.count('<option value="Python">Python</option>') == 1
+    assert '<option value="R&amp;D">R&amp;D</option>' in index
+    assert '<option value="Hidden">' not in index
+    assert (
+        "../code/zeta/index.html"
+        in store.path("frontend/posts/example.ipynb").read_text()
+    )
+    for name in ("ignored", ".hidden", "credentials", "local"):
+        assert f"./code/{name}/" not in index
+    browser = store.path("frontend/code/zeta")
+    assert "../../posts/example.html" in (browser / "index.qmd").read_text()
+    file_page = (browser / "nested/script.py.qmd").read_text()
+    assert "committed" in file_page
+    assert "uncommitted" not in file_page
+
+    public_index = store.path("frontend/_site/code.html")
+    public_folder = store.path("frontend/_site/code/zeta/index.html")
+    public_folder.parent.mkdir(parents=True)
+    for rendered in (public_index, public_folder):
+        rendered.write_text("Public build")
+    generate(store, preview=True)
+    assert (
+        "./posts/draft-code-reference.html"
+        in store.path("frontend/code.qmd").read_text()
+    )
+    for rendered in (public_index, public_folder):
+        assert rendered.read_text() == "Public build"
+    stale = store.path("frontend/_site-preview/code/zeta/index.html")
+    stale.parent.mkdir(parents=True)
+    stale.write_text("outdated")
+    generate(store, preview=True, source_browser=False)
+    assert not stale.exists()
+    assert not browser.exists()
+    empty_index = store.path("frontend/code.qmd").read_text()
+    assert "unavailable" in empty_index
+    assert 'placeholder="Search folder names…" disabled' in empty_index
+
+
 @pytest.mark.skipif(
     os.environ.get("ATLAS_RENDER_TESTS") != "1",
     reason="Set ATLAS_RENDER_TESTS=1 to run real Quarto render checks.",
@@ -2414,6 +2507,7 @@ def test_preview_snapshot_tracks_only_recursive_visible_source_files(tmp_path):
         "frontend/assets/collections/cover.png",
         "frontend/assets/fonts/nested/body.otf",
         "frontend/posts/_metadata.yml",
+        "code/metadata.yaml",
     ]
     ignored = [
         "content/.draft.yaml",
@@ -2426,6 +2520,9 @@ def test_preview_snapshot_tracks_only_recursive_visible_source_files(tmp_path):
         "frontend/posts.qmd",
         "frontend/collections.qmd",
         "frontend/resume.qmd",
+        "frontend/code.qmd",
+        "frontend/code/demo/index.qmd",
+        "code/demo/script.py",
         "frontend/posts/post.qmd",
         "frontend/posts/post/source/main.py.qmd",
         "frontend/_site/index.html",

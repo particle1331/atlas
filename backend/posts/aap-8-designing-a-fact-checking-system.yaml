@@ -1,19 +1,19 @@
 id: post/aap-8-designing-a-fact-checking-system
 created_at: '2026-11-16T07:15:11.659259+00:00'
-updated_at: '2026-11-16T07:48:45.511277+00:00'
+updated_at: '2026-11-30T21:27:21.254978+00:00'
 status: draft
 internal_notes: |-
   Course scope: .atlas/plans/applied-ai-prototypes.md, AAP-8.
   Open gaps: G34.
-  Companion directory: projects/applied-ai-prototypes/aap8 (pinned references or documented missing implementation; no lesson adaptation).
+  Companion directory: code/aap8 (pinned references or documented missing implementation; no lesson adaptation).
   Reference audit: 678d9d0b579a72113c94a2d2f57671fd9f7f2a56; static findings, not reproduced results.
   Retain scope and unresolved questions in the single ordinary Markdown cell until substantive authoring replaces that content.
-  Import provenance: projects/applied-ai-prototypes/provenance.json.
+  Import provenance: code/applied-ai-prototypes-provenance.json.
   Reference status: no_matching_implementation; the import does not close authoring gaps and ran no prototype/API code.
 internal_todos: []
 thumbnail_path: null
 source_path: content/posts/aap-8-designing-a-fact-checking-system.ipynb
-code_path: projects/applied-ai-prototypes/aap8
+code_path: code/aap8
 related_post_ids: []
-source_digest: 7cc617d3be152ffc0a208f34ea166fa4b2d65ae80b16cdabffb8fbd061a28f67
+source_digest: d88e690e6ef94ce73374531fef69f05d4877396df77c9a2c5c6f102fc00f8f0f
 metadata_digest: 58f00f3b83c62efe867aa382ac3da7b4eb0599ead446c1b6a49b4c9228df37f2

@@ -36,12 +36,12 @@ from atlas.cms_site import (
 )
 from atlas.cms_source import source_files
 from atlas.cms_store import (
-    Ambiguous,
-    Conflict,
-    NotFound,
     SLUG_PATTERN,
     TITLE_MAX_CHARS,
     TITLE_MAX_WORDS,
+    Ambiguous,
+    Conflict,
+    NotFound,
     Store,
     decode,
     digest,
@@ -1227,7 +1227,7 @@ def preview_snapshot(store: Store) -> dict:
         "frontend/collections/_metadata.yaml",
     ):
         track(store.root / relative)
-    generated = {"resume.qmd", "posts.qmd", "collections.qmd"}
+    generated = {"resume.qmd", "posts.qmd", "collections.qmd", "code.qmd"}
     for path in store.path("frontend").glob("*"):
         if (
             path.name not in generated
@@ -1251,6 +1251,7 @@ def preview_snapshot(store: Store) -> dict:
             ):
                 continue
             track(path)
+    track(store.root / "code/metadata.yaml")
     return snapshot
 
 

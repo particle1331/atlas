@@ -154,8 +154,8 @@ def source_page(relative: PurePosixPath) -> PurePosixPath:
             )
         elif (
             part.startswith("_")
-            or part.casefold() == "index"
-            or part.lower().endswith((".qmd", ".html"))
+            or part.casefold() in {"index", "site_libs"}
+            or part.lower().endswith((".qmd", ".html", ".knit.md", ".utf8.md"))
         ):
             parts.append(f"file~{part}")
         else:
@@ -295,7 +295,7 @@ def is_git_worktree(root: Path) -> bool:
 
 
 def ignored_source_paths(
-    root: Path, paths: Iterable[PurePosixPath]
+    root: Path, paths: Iterable[str | PurePosixPath]
 ) -> set[PurePosixPath]:
     """Ask Git about ignore rules even when a candidate is already tracked."""
     path_list = b"".join(b"./" + os.fsencode(path) + b"\0" for path in paths)
@@ -575,31 +575,89 @@ def redact_path(path: PurePosixPath, spans: list[tuple[int, int]]) -> str:
 
 def source_files(store: Store, records: Iterable[dict]) -> dict[str, SourceFiles]:
     """Read eligible committed companion text for the browser pages."""
-    projects = {}
+    return source_projection(store, records)[0]
+
+
+@dataclass(frozen=True)
+class CodeFolder:
+    path: PurePosixPath
+    modified: int
+    files: SourceFiles
+
+
+def code_folders(root: Path, commit: str) -> set[PurePosixPath]:
+    """Find the immediate, non-private code directories in the committed tree."""
+    result = git_run(root, "ls-tree", "-dz", "--name-only", commit, "--", "code/")
+    if result.returncode:
+        raise SourceBrowserUnavailable("Git could not list committed code folders.")
+    folders = {
+        PurePosixPath(os.fsdecode(name)) for name in result.stdout.split(b"\0") if name
+    }
+    folders = {
+        path
+        for path in folders
+        if len(path.parts) == 2
+        and path.parts[0] == "code"
+        and not path.name.startswith(".")
+        and not PRIVATE_NAME.search(path.name)
+        and not (root / path).is_symlink()
+        and (root / path).is_dir()
+    }
+    ignored = ignored_source_paths(root, (f"{path}/" for path in folders))
+    return folders - ignored
+
+
+def source_projection(
+    store: Store, records: Iterable[dict], *, catalog: bool = False
+) -> tuple[dict[str, SourceFiles], list[CodeFolder]]:
+    """Read the source browsers and catalog from one immutable commit."""
+    projects: dict[str, PurePosixPath] = {}
     for record in records:
         project = store.code_directory(record)
         if project is not None:
             projects[record["id"]] = PurePosixPath(project.relative_to(store.root))
-    if not projects:
-        return {}
+    directory = store.root / "code"
+    catalog = catalog and not directory.is_symlink() and directory.is_dir()
+    if not projects and not catalog:
+        return {}, []
     if not is_git_worktree(store.root):
         raise SourceBrowserUnavailable("Companion source requires a Git checkout.")
     head = git_run(store.root, "rev-parse", "--verify", "-q", "HEAD^{commit}")
     if head.returncode == 1:
-        return {identity: {} for identity in projects}
+        return {identity: {} for identity in projects}, []
     if head.returncode:
         raise SourceBrowserUnavailable("Git could not resolve the source commit.")
     commit = head.stdout.strip().decode("ascii")
-    blobs = project_blobs(store.root, commit, set(projects.values()))
+    folders = code_folders(store.root, commit) if catalog else set()
+    bases = set(projects.values()) | folders
+    if not bases:
+        return {}, []
+    blobs = project_blobs(store.root, commit, bases)
     files = read_committed_text(store.root, blobs)
-    return {
-        identity: {
-            path.relative_to(base): text
-            for path, text in files.items()
-            if path.is_relative_to(base)
-        }
-        for identity, base in projects.items()
-    }
+    by_folder: dict[PurePosixPath, SourceFiles] = {base: {} for base in bases}
+    for path, text in files.items():
+        for parent in path.parents:
+            if parent in by_folder:
+                by_folder[parent][path.relative_to(parent)] = text
+    listing = []
+    for folder in folders:
+        log = git_run(
+            store.root,
+            "--literal-pathspecs",
+            "log",
+            "-1",
+            "--format=%ct",
+            commit,
+            "--",
+            f"{folder}/",
+        )
+        if log.returncode or not log.stdout.strip().isdigit():
+            raise SourceBrowserUnavailable("Git could not read code folder dates.")
+        listing.append(CodeFolder(folder, int(log.stdout), by_folder[folder]))
+    listing.sort(
+        key=lambda item: (-item.modified, item.path.name.casefold(), item.path)
+    )
+    return {identity: by_folder[base] for identity, base in projects.items()}, listing
 
 
 def source_lexer(relative: PurePosixPath, text: str):
@@ -647,14 +705,31 @@ def write_source_browser(stage: Path, record: dict, files: SourceFiles) -> str:
     """Write the Quarto index and file views; return the link for the post."""
     slug = record["id"].split("/")[1]
     directory = stage / "posts" / slug / "source"
+    write_file_tree(
+        directory,
+        files,
+        title=f"{record['title']} — Source",
+        intro=[f"[← Back to post](../../{slug}.html)"],
+        draft=record["status"] == "draft",
+    )
+    return f"./{slug}/source/index.html"
+
+
+def write_file_tree(
+    directory: Path,
+    files: SourceFiles,
+    *,
+    title: str,
+    intro: list[str],
+    draft: bool = False,
+):
     directory.mkdir(parents=True, exist_ok=True)
     meta = {
         "toc": False,
         "search": False,
-        "draft": record["status"] == "draft",
+        "draft": draft,
         "grid": {"body-width": "1053px"},
     }
-    index = [f"[← Back to post](../../{slug}.html)", "## Project files"]
     tree: SourceTree = {}
     pages = {relative: source_page(relative) for relative in files}
     folders = {parent for relative in pages for parent in relative.parents}
@@ -705,10 +780,11 @@ def write_source_browser(stage: Path, record: dict, files: SourceFiles) -> str:
         output.write_bytes(document(page_meta, body))
     (directory / "index.qmd").write_bytes(
         document(
-            meta | {"title": f"{record['title']} — Source"},
+            meta | {"title": title},
             "\n\n".join(
                 [
-                    *index,
+                    *intro,
+                    "## Project files",
                     (
                         raw_html(
                             '<div class="source-tree">' + tree_html(tree) + "</div>"
@@ -720,4 +796,3 @@ def write_source_browser(stage: Path, record: dict, files: SourceFiles) -> str:
             ),
         )
     )
-    return f"./{slug}/source/index.html"

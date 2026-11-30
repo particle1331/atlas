@@ -1,0 +1,366 @@
+# Public descriptions and tags for the site’s Code tab, keyed by folder name.
+aap1:
+  description: Treat LLM requests as fallible software operations and distinguish response validity,
+    task correctness and repeatability.
+  tags:
+  - applied-ai
+  - llms
+  - python
+aap10:
+  description: Build a dispatcher that validates model requests and executes them under explicit
+    application rules.
+  tags:
+  - applied-ai
+  - llms
+  - python
+aap11:
+  description: Inject tool failures and examine disclosure, partial success, recovery and duplicated
+    side effects.
+  tags:
+  - applied-ai
+  - llms
+  - python
+aap12:
+  description: Bind human approval to specific operations and distinguish confirmation, authorization
+    and process isolation.
+  tags:
+  - applied-ai
+  - llms
+  - python
+aap13:
+  description: Test document-borne instructions against behavioural defences and independently enforced
+    action boundaries.
+  tags:
+  - applied-ai
+  - llms
+  - python
+aap14:
+  description: Examine why text denylists fail under transformations and how input policy differs
+    from action authorization.
+  tags:
+  - applied-ai
+  - llms
+  - python
+aap15:
+  description: Probe instruction disclosure while separating observed model behaviour from unsupported
+    explanations about its cause.
+  tags:
+  - applied-ai
+  - llms
+  - python
+aap16:
+  description: Compare chunking strategies using representative evidence labels and a stated retrieval/context
+    budget.
+  tags:
+  - applied-ai
+  - llms
+  - python
+aap17:
+  description: Derive rank fusion and test when combining lexical and embedding retrieval helps or
+    hurts.
+  tags:
+  - applied-ai
+  - llms
+  - python
+aap18:
+  description: Compare pre- and post-filtering while separating query interpretation from trusted
+    access restrictions.
+  tags:
+  - applied-ai
+  - llms
+  - python
+aap19:
+  description: Compare original and generated retrieval queries, including cases where expansion
+    improves ranking or changes the intended question.
+  tags:
+  - applied-ai
+  - llms
+  - python
+aap2:
+  description: Compare direct, step-by-step and few-shot prompts on held-out tasks while measuring
+    accuracy, latency and token cost.
+  tags:
+  - applied-ai
+  - llms
+  - python
+aap20:
+  description: Examine candidate generation and joint query–document scoring while measuring ranking
+    quality and computational cost separately.
+  tags:
+  - applied-ai
+  - llms
+  - python
+aap21:
+  description: Distinguish retrieval misses, misuse of evidence, unsupported answers and misleading
+    evaluation metrics.
+  tags:
+  - applied-ai
+  - llms
+  - python
+aap22:
+  description: Test when similar questions can reuse answers without violating correctness, freshness
+    or access constraints. Guide only; no matching implementation was identified.
+  tags:
+  - applied-ai
+  - llms
+  - python
+aap23:
+  description: Develop a large-corpus RAG design with explicit ingestion, indexing, access, freshness
+    and capacity assumptions.
+  tags:
+  - applied-ai
+  - llms
+  - python
+aap24:
+  description: Implement a bounded repair loop and test why a runnable replacement is weaker evidence
+    than preserved program behaviour.
+  tags:
+  - applied-ai
+  - llms
+  - python
+aap25:
+  description: Build an explicit streaming agent loop with correct tool state, scheduling and termination.
+  tags:
+  - applied-ai
+  - llms
+  - python
+aap26:
+  description: Compare saved conversations with workflow recovery and examine when replay repeats
+    an external effect.
+  tags:
+  - applied-ai
+  - llms
+  - python
+aap27:
+  description: Compare unified-diff edits with whole-file repair using validation, behavioural tests
+    and recoverable worktree changes.
+  tags:
+  - applied-ai
+  - llms
+  - python
+aap28:
+  description: Use documented Claude Code behaviour to examine repository context, search, edits,
+    permissions and delegation.
+  tags:
+  - applied-ai
+  - llms
+  - python
+aap29:
+  description: Turn a paper's definitions into implementation checks and separate execution feedback
+    from algorithmic verification.
+  tags:
+  - applied-ai
+  - llms
+  - python
+aap3:
+  description: Compare JSON instructions, response schemas and domain checks to establish what each
+    output constraint actually guarantees.
+  tags:
+  - applied-ai
+  - llms
+  - python
+aap30:
+  description: Store facts across conversations and evaluate useful recall, missed recall and stale
+    information.
+  tags:
+  - applied-ai
+  - llms
+  - python
+aap31:
+  description: Separate model-proposed fact actions from deterministic mutation and durable update
+    semantics.
+  tags:
+  - applied-ai
+  - llms
+  - python
+aap32:
+  description: Compare eviction, summary compression and retrieval under an explicit total-input
+    budget.
+  tags:
+  - applied-ai
+  - llms
+  - python
+aap33:
+  description: Define typed specialist interfaces and test what they enforce beyond a model's formatted
+    output.
+  tags:
+  - applied-ai
+  - llms
+  - python
+aap34:
+  description: Build a staged skill executor and separate validated workflow structure from evidence-backed
+    work.
+  tags:
+  - applied-ai
+  - llms
+  - python
+aap35:
+  description: Compare bounded parallel research with serial and single-worker baselines on quality,
+    evidence and execution cost.
+  tags:
+  - applied-ai
+  - llms
+  - python
+aap36:
+  description: Diagnose cyclic handoffs and stalled workflows with explicit state, progress checks
+    and bounded execution.
+  tags:
+  - applied-ai
+  - llms
+  - python
+aap37:
+  description: Design an incident workflow with evidence collection, scoped actions, human review
+    and recoverable remediation. Guide only; no matching implementation was identified.
+  tags:
+  - applied-ai
+  - llms
+  - python
+aap38:
+  description: Build a versioned evaluation set and choose checks that measure required application
+    behaviour.
+  tags:
+  - applied-ai
+  - llms
+  - python
+aap39:
+  description: Tie code-review findings to inspected changes and evaluate them against independently
+    checked defects and benign cases.
+  tags:
+  - applied-ai
+  - llms
+  - python
+aap4:
+  description: Examine typed model judgements and the deterministic policies that consume them, using
+    available Jev and Clairic source material.
+  tags:
+  - applied-ai
+  - llms
+  - python
+aap40:
+  description: Design a documentation-update workflow with source provenance, reviewable changes
+    and independently checked updates. Guide only; no matching implementation was identified.
+  tags:
+  - applied-ai
+  - llms
+  - python
+aap41:
+  description: Compare one-off generated scripts with reusable tools while testing contracts, containment
+    and actual task benefit.
+  tags:
+  - applied-ai
+  - llms
+  - python
+aap42:
+  description: Measure provider prompt/context cache behaviour and derive costs for a specified workload.
+  tags:
+  - applied-ai
+  - llms
+  - python
+aap43:
+  description: Trace model, retrieval and tool work and compare observed usage with estimates and
+    operational decisions.
+  tags:
+  - applied-ai
+  - llms
+  - python
+aap44:
+  description: Translate requests into validated workflows with explicit execution, review, recovery
+    and resource limits. Includes a separate incident-triage reference, not a course implementation.
+  tags:
+  - applied-ai
+  - llms
+  - python
+aap5:
+  description: Treat prompts as versioned behaviour and use labelled cases to inspect improvements,
+    regressions and ambiguous requirements.
+  tags:
+  - applied-ai
+  - llms
+  - python
+aap6:
+  description: Distinguish agreement under unsupported pressure from a warranted revision after new
+    evidence.
+  tags:
+  - applied-ai
+  - llms
+  - python
+aap7:
+  description: Test whether rubric-guided revision improves concrete work rather than merely raising
+    a model-generated score.
+  tags:
+  - applied-ai
+  - llms
+  - python
+aap8:
+  description: Design a fact-checking workflow that separates claims, evidence, support judgements
+    and uncertainty. Guide only; no matching implementation was identified.
+  tags:
+  - applied-ai
+  - llms
+  - python
+aap9:
+  description: Measure how names, descriptions and argument contracts affect tool selection and request
+    correctness.
+  tags:
+  - applied-ai
+  - llms
+  - python
+production-agentic-rag-week1:
+  description: Week 1 source snapshot. A walkthrough of the Week 1 RAG codebase, its infrastructure,
+    and the engineering tradeoffs behind requests, persistence, scheduling, and model serving.
+  tags:
+  - rag
+  - docker
+  - system-design
+  - fastapi
+production-agentic-rag-week2:
+  description: Week 2 source snapshot. Build and evaluate a retry-safe arXiv ingestion pipeline with
+    PDF parsing, durable storage, and Airflow.
+  tags:
+  - rag
+  - data-ingestion
+  - airflow
+  - data-pipelines
+production-agentic-rag-week3:
+  description: Week 3 source snapshot. Derive BM25, inspect OpenSearch queries, and evaluate a lexical
+    retrieval baseline.
+  tags:
+  - rag
+  - information-retrieval
+  - bm25
+  - opensearch
+  - evaluation
+production-agentic-rag-week4:
+  description: Week 4 source snapshot. Investigate chunk boundaries, embedding contracts, reciprocal
+    rank fusion, and retrieval quality.
+  tags:
+  - rag
+  - chunking
+  - embeddings
+  - hybrid-search
+production-agentic-rag-week5:
+  description: Week 5 source snapshot. Connect retrieved evidence to generation, verify citations,
+    and test streaming response contracts.
+  tags:
+  - rag
+  - llms
+  - grounded-generation
+  - streaming
+  - fastapi
+production-agentic-rag-week6:
+  description: Week 6 source snapshot. Design cache equivalence and freshness policies, trace requests,
+    and measure latency distributions.
+  tags:
+  - rag
+  - caching
+  - observability
+  - performance
+production-agentic-rag-week7:
+  description: Week 7 source snapshot. Analyze LangGraph control flow, test adaptive retrieval, and
+    evaluate agents against a fixed RAG baseline.
+  tags:
+  - rag
+  - ai-agents
+  - langgraph
+  - adaptive-retrieval
+  - evaluation

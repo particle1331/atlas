@@ -1,19 +1,19 @@
 id: post/aap-26-checkpointing-replay-and-recovery
 created_at: '2026-11-16T07:15:28.031266+00:00'
-updated_at: '2026-11-16T07:49:02.390338+00:00'
+updated_at: '2026-11-30T21:25:26.800008+00:00'
 status: draft
 internal_notes: |-
   Course scope: .atlas/plans/applied-ai-prototypes.md, AAP-26.
   Open gaps: G19.
-  Companion directory: projects/applied-ai-prototypes/aap26 (pinned references or documented missing implementation; no lesson adaptation).
+  Companion directory: code/aap26 (pinned references or documented missing implementation; no lesson adaptation).
   Reference audit: 678d9d0b579a72113c94a2d2f57671fd9f7f2a56; static findings, not reproduced results.
   Retain scope and unresolved questions in the single ordinary Markdown cell until substantive authoring replaces that content.
-  Import provenance: projects/applied-ai-prototypes/provenance.json.
+  Import provenance: code/applied-ai-prototypes-provenance.json.
   Reference status: imported; the import does not close authoring gaps and ran no prototype/API code.
 internal_todos: []
 thumbnail_path: null
 source_path: content/posts/aap-26-checkpointing-replay-and-recovery.ipynb
-code_path: projects/applied-ai-prototypes/aap26
+code_path: code/aap26
 related_post_ids: []
-source_digest: 627513561e985d94dcf84caa163d06ace5c5e675d91acdbab03512ae1f9f0bb8
+source_digest: 6c9ba36b94aab33e3945668cce3fd877572212ed3f7183babbfae990781f3099
 metadata_digest: 22158d6c52046cc67b83858f82a57e7c9c09ec589a7523461e2d8b108d7c60bd

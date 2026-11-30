@@ -1,19 +1,19 @@
 id: post/aap-21-diagnosing-rag-failures
 created_at: '2026-11-16T07:15:22.394729+00:00'
-updated_at: '2026-11-16T07:48:58.053094+00:00'
+updated_at: '2026-11-30T21:25:10.308640+00:00'
 status: draft
 internal_notes: |-
   Course scope: .atlas/plans/applied-ai-prototypes.md, AAP-21.
   Open gaps: G17.
-  Companion directory: projects/applied-ai-prototypes/aap21 (pinned references or documented missing implementation; no lesson adaptation).
+  Companion directory: code/aap21 (pinned references or documented missing implementation; no lesson adaptation).
   Reference audit: 678d9d0b579a72113c94a2d2f57671fd9f7f2a56; static findings, not reproduced results.
   Retain scope and unresolved questions in the single ordinary Markdown cell until substantive authoring replaces that content.
-  Import provenance: projects/applied-ai-prototypes/provenance.json.
+  Import provenance: code/applied-ai-prototypes-provenance.json.
   Reference status: imported; the import does not close authoring gaps and ran no prototype/API code.
 internal_todos: []
 thumbnail_path: null
 source_path: content/posts/aap-21-diagnosing-rag-failures.ipynb
-code_path: projects/applied-ai-prototypes/aap21
+code_path: code/aap21
 related_post_ids: []
-source_digest: 05f6d716360b84c0f2b736debb641ee661eba4508afd4ed1822fa70481ef18f6
+source_digest: 746b94c8d0ec402bfa09d64a3e32a8103960454bbb4166e662ebecf0c7d91b80
 metadata_digest: c39c7f176504953894f3bffcacc5e583e93e654691ac17430eacf8a0c0617ada
