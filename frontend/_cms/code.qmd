@@ -10,6 +10,4 @@ sidebar: false
 toc: false
 ---
 
-Browse source folders, most recently modified first.
-
 {{cms:code}}

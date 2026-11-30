@@ -106,12 +106,13 @@ code {
   text-decoration: none;
 }
 
-#code-folder-search {
-  max-inline-size: 24rem;
+#code-folder-controls[hidden] {
+  display: none;
 }
 
-#code-folder-controls:not([hidden]) {
-  display: flex;
+#code-tag-filter {
+  order: 2;
+  max-width: 45%;
 }
 
 #code-folder-list time {

@@ -1039,6 +1039,9 @@ def test_code_catalog_source_browser_lists_committed_folders_with_visible_backli
     assert store.path("frontend/code/file~site_libs/index.qmd").is_file()
     assert "draft-code-reference" not in index
     assert "code-folder-search" in index
+    assert 'class="input-group input-group-sm quarto-listing-filter"' in index
+    assert '<span class="input-group-text" aria-hidden="true"><svg' in index
+    assert "Browse source folders" not in index
     assert 'id="code-tag-filter"' in index
     assert index.count('<option value="Python">Python</option>') == 1
     assert '<option value="R&amp;D">R&amp;D</option>' in index

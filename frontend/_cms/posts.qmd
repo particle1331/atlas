@@ -29,6 +29,4 @@ listing:
   - reading-time
 ---
 
-Posts from across the knowledge base, newest first.
-
 <script src="assets/posts-listing.js" defer></script>

@@ -645,10 +645,17 @@ def code_catalog(
         )
     search = (
         '<label for="code-folder-search" class="visually-hidden">Search folder names</label>'
+        '<div class="input-group input-group-sm quarto-listing-filter">'
+        '<span class="input-group-text" aria-hidden="true">'
+        '<svg width="1em" height="1em" viewBox="0 0 16 16" fill="none" '
+        'stroke="currentColor" stroke-width="1.5" focusable="false">'
+        '<circle cx="6.5" cy="6.5" r="5.5"/>'
+        '<path d="m10.5 10.5 4 4" stroke-linecap="round"/>'
+        "</svg></span>"
         '<input type="search" class="form-control" id="code-folder-search" '
         'placeholder="Search folder names…" '
         + ('aria-controls="code-folder-list"' if rows else "disabled")
-        + ">"
+        + "></div>"
     )
     if rows:
         tags_filter = ""
@@ -659,11 +666,11 @@ def code_catalog(
             )
             tags_filter = (
                 '<label for="code-tag-filter" class="visually-hidden">Filter by tag</label>'
-                '<select id="code-tag-filter" class="form-select w-auto" aria-controls="code-folder-list">'
+                '<select id="code-tag-filter" class="form-select form-select-sm w-auto" aria-controls="code-folder-list">'
                 '<option value="">All tags</option>' + options + "</select>"
             )
         listing = raw_html(
-            '<div id="code-folder-controls" class="mb-3 flex-wrap gap-2" hidden>'
+            '<div id="code-folder-controls" class="listing-actions-group" hidden>'
             + search
             + tags_filter
             + "</div>"
@@ -682,7 +689,11 @@ def code_catalog(
             if available
             else "The source browser is unavailable in this build."
         )
-        listing = raw_html(f'<div class="mb-3">{search}</div>') + "\n\n" + message
+        listing = (
+            raw_html(f'<div class="listing-actions-group">{search}</div>')
+            + "\n\n"
+            + message
+        )
     (stage / "code.qmd").write_bytes(
         document(meta, body.replace("{{cms:code}}", listing))
     )
