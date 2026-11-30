@@ -4,6 +4,7 @@ aap1:
     task correctness and repeatability.
   tags:
   - applied-ai
+  - evaluation
   - llms
   - python
 aap10:
@@ -13,6 +14,7 @@ aap10:
   - applied-ai
   - llms
   - python
+  - tool-calling
 aap11:
   description: Inject tool failures and examine disclosure, partial success, recovery and duplicated
     side effects.
@@ -20,6 +22,7 @@ aap11:
   - applied-ai
   - llms
   - python
+  - tool-calling
 aap12:
   description: Bind human approval to specific operations and distinguish confirmation, authorization
     and process isolation.
@@ -27,6 +30,8 @@ aap12:
   - applied-ai
   - llms
   - python
+  - tool-calling
+  - safety
 aap13:
   description: Test document-borne instructions against behavioural defences and independently enforced
     action boundaries.
@@ -34,6 +39,7 @@ aap13:
   - applied-ai
   - llms
   - python
+  - safety
 aap14:
   description: Examine why text denylists fail under transformations and how input policy differs
     from action authorization.
@@ -41,6 +47,7 @@ aap14:
   - applied-ai
   - llms
   - python
+  - safety
 aap15:
   description: Probe instruction disclosure while separating observed model behaviour from unsupported
     explanations about its cause.
@@ -48,6 +55,7 @@ aap15:
   - applied-ai
   - llms
   - python
+  - safety
 aap16:
   description: Compare chunking strategies using representative evidence labels and a stated retrieval/context
     budget.
@@ -55,6 +63,7 @@ aap16:
   - applied-ai
   - llms
   - python
+  - retrieval
 aap17:
   description: Derive rank fusion and test when combining lexical and embedding retrieval helps or
     hurts.
@@ -62,6 +71,7 @@ aap17:
   - applied-ai
   - llms
   - python
+  - retrieval
 aap18:
   description: Compare pre- and post-filtering while separating query interpretation from trusted
     access restrictions.
@@ -69,6 +79,8 @@ aap18:
   - applied-ai
   - llms
   - python
+  - safety
+  - retrieval
 aap19:
   description: Compare original and generated retrieval queries, including cases where expansion
     improves ranking or changes the intended question.
@@ -76,6 +88,7 @@ aap19:
   - applied-ai
   - llms
   - python
+  - retrieval
 aap2:
   description: Compare direct, step-by-step and few-shot prompts on held-out tasks while measuring
     accuracy, latency and token cost.
@@ -83,6 +96,7 @@ aap2:
   - applied-ai
   - llms
   - python
+  - prompting
 aap20:
   description: Examine candidate generation and joint query–document scoring while measuring ranking
     quality and computational cost separately.
@@ -90,6 +104,7 @@ aap20:
   - applied-ai
   - llms
   - python
+  - retrieval
 aap21:
   description: Distinguish retrieval misses, misuse of evidence, unsupported answers and misleading
     evaluation metrics.
@@ -97,6 +112,8 @@ aap21:
   - applied-ai
   - llms
   - python
+  - evaluation
+  - retrieval
 aap22:
   description: Test when similar questions can reuse answers without violating correctness, freshness
     or access constraints. Guide only; no matching implementation was identified.
@@ -104,6 +121,8 @@ aap22:
   - applied-ai
   - llms
   - python
+  - retrieval
+  - caching
 aap23:
   description: Develop a large-corpus RAG design with explicit ingestion, indexing, access, freshness
     and capacity assumptions.
@@ -111,6 +130,7 @@ aap23:
   - applied-ai
   - llms
   - python
+  - retrieval
 aap24:
   description: Implement a bounded repair loop and test why a runnable replacement is weaker evidence
     than preserved program behaviour.
@@ -118,12 +138,14 @@ aap24:
   - applied-ai
   - llms
   - python
+  - agents
 aap25:
   description: Build an explicit streaming agent loop with correct tool state, scheduling and termination.
   tags:
   - applied-ai
   - llms
   - python
+  - agents
 aap26:
   description: Compare saved conversations with workflow recovery and examine when replay repeats
     an external effect.
@@ -131,6 +153,8 @@ aap26:
   - applied-ai
   - llms
   - python
+  - agents
+  - workflows
 aap27:
   description: Compare unified-diff edits with whole-file repair using validation, behavioural tests
     and recoverable worktree changes.
@@ -138,6 +162,7 @@ aap27:
   - applied-ai
   - llms
   - python
+  - agents
 aap28:
   description: Use documented Claude Code behaviour to examine repository context, search, edits,
     permissions and delegation.
@@ -145,6 +170,7 @@ aap28:
   - applied-ai
   - llms
   - python
+  - agents
 aap29:
   description: Turn a paper's definitions into implementation checks and separate execution feedback
     from algorithmic verification.
@@ -152,6 +178,7 @@ aap29:
   - applied-ai
   - llms
   - python
+  - agents
 aap3:
   description: Compare JSON instructions, response schemas and domain checks to establish what each
     output constraint actually guarantees.
@@ -159,6 +186,7 @@ aap3:
   - applied-ai
   - llms
   - python
+  - structured-output
 aap30:
   description: Store facts across conversations and evaluate useful recall, missed recall and stale
     information.
@@ -166,6 +194,7 @@ aap30:
   - applied-ai
   - llms
   - python
+  - memory
 aap31:
   description: Separate model-proposed fact actions from deterministic mutation and durable update
     semantics.
@@ -173,6 +202,7 @@ aap31:
   - applied-ai
   - llms
   - python
+  - memory
 aap32:
   description: Compare eviction, summary compression and retrieval under an explicit total-input
     budget.
@@ -180,6 +210,7 @@ aap32:
   - applied-ai
   - llms
   - python
+  - memory
 aap33:
   description: Define typed specialist interfaces and test what they enforce beyond a model's formatted
     output.
@@ -187,6 +218,8 @@ aap33:
   - applied-ai
   - llms
   - python
+  - agents
+  - workflows
 aap34:
   description: Build a staged skill executor and separate validated workflow structure from evidence-backed
     work.
@@ -194,6 +227,7 @@ aap34:
   - applied-ai
   - llms
   - python
+  - agents
 aap35:
   description: Compare bounded parallel research with serial and single-worker baselines on quality,
     evidence and execution cost.
@@ -201,6 +235,8 @@ aap35:
   - applied-ai
   - llms
   - python
+  - agents
+  - workflows
 aap36:
   description: Diagnose cyclic handoffs and stalled workflows with explicit state, progress checks
     and bounded execution.
@@ -208,6 +244,8 @@ aap36:
   - applied-ai
   - llms
   - python
+  - agents
+  - workflows
 aap37:
   description: Design an incident workflow with evidence collection, scoped actions, human review
     and recoverable remediation. Guide only; no matching implementation was identified.
@@ -215,6 +253,7 @@ aap37:
   - applied-ai
   - llms
   - python
+  - workflows
 aap38:
   description: Build a versioned evaluation set and choose checks that measure required application
     behaviour.
@@ -222,6 +261,7 @@ aap38:
   - applied-ai
   - llms
   - python
+  - evaluation
 aap39:
   description: Tie code-review findings to inspected changes and evaluate them against independently
     checked defects and benign cases.
@@ -229,6 +269,7 @@ aap39:
   - applied-ai
   - llms
   - python
+  - evaluation
 aap4:
   description: Examine typed model judgements and the deterministic policies that consume them, using
     available Jev and Clairic source material.
@@ -236,6 +277,7 @@ aap4:
   - applied-ai
   - llms
   - python
+  - structured-output
 aap40:
   description: Design a documentation-update workflow with source provenance, reviewable changes
     and independently checked updates. Guide only; no matching implementation was identified.
@@ -243,6 +285,7 @@ aap40:
   - applied-ai
   - llms
   - python
+  - workflows
 aap41:
   description: Compare one-off generated scripts with reusable tools while testing contracts, containment
     and actual task benefit.
@@ -250,12 +293,15 @@ aap41:
   - applied-ai
   - llms
   - python
+  - tool-calling
+  - safety
 aap42:
   description: Measure provider prompt/context cache behaviour and derive costs for a specified workload.
   tags:
   - applied-ai
   - llms
   - python
+  - caching
 aap43:
   description: Trace model, retrieval and tool work and compare observed usage with estimates and
     operational decisions.
@@ -263,6 +309,7 @@ aap43:
   - applied-ai
   - llms
   - python
+  - observability
 aap44:
   description: Translate requests into validated workflows with explicit execution, review, recovery
     and resource limits. Includes a separate incident-triage reference, not a course implementation.
@@ -270,6 +317,7 @@ aap44:
   - applied-ai
   - llms
   - python
+  - workflows
 aap5:
   description: Treat prompts as versioned behaviour and use labelled cases to inspect improvements,
     regressions and ambiguous requirements.
@@ -277,6 +325,8 @@ aap5:
   - applied-ai
   - llms
   - python
+  - prompting
+  - evaluation
 aap6:
   description: Distinguish agreement under unsupported pressure from a warranted revision after new
     evidence.
@@ -284,6 +334,7 @@ aap6:
   - applied-ai
   - llms
   - python
+  - prompting
 aap7:
   description: Test whether rubric-guided revision improves concrete work rather than merely raising
     a model-generated score.
@@ -291,11 +342,14 @@ aap7:
   - applied-ai
   - llms
   - python
+  - prompting
+  - evaluation
 aap8:
   description: Design a fact-checking workflow that separates claims, evidence, support judgements
     and uncertainty. Guide only; no matching implementation was identified.
   tags:
   - applied-ai
+  - fact-checking
   - llms
   - python
 aap9:
@@ -305,6 +359,7 @@ aap9:
   - applied-ai
   - llms
   - python
+  - tool-calling
 production-agentic-rag-week1:
   description: Week 1 source snapshot. A walkthrough of the Week 1 RAG codebase, its infrastructure,
     and the engineering tradeoffs behind requests, persistence, scheduling, and model serving.
