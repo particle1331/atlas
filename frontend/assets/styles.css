@@ -425,20 +425,30 @@ h2 {
   min-width: 0;
 }
 
-/* Posts: reserve stable columns with a 3:5 title-to-description ratio. */
+/* Posts: keep the date, length and source columns compact. */
+.posts-index .quarto-listing {
+  overflow-x: auto;
+}
+
 .posts-index .quarto-listing table {
   width: 100%;
+  min-width: 680px;
   table-layout: fixed;
 }
 
 .posts-index .quarto-listing th:nth-child(1) { width: 10%; }
-.posts-index .quarto-listing th:nth-child(2) { width: 24%; }
-.posts-index .quarto-listing th:nth-child(3) { width: 40%; }
-.posts-index .quarto-listing th:nth-child(4) { width: 16%; }
-.posts-index .quarto-listing th:nth-child(5) { width: 10%; }
+.posts-index .quarto-listing th:nth-child(2) { width: 22%; }
+.posts-index .quarto-listing th:nth-child(3) { width: 36%; }
+.posts-index .quarto-listing th:nth-child(4) { width: 19%; }
+.posts-index .quarto-listing th:nth-child(5) { width: 7%; }
+.posts-index .quarto-listing th:nth-child(6) { width: 6%; }
 
 .posts-index .quarto-listing td {
   overflow-wrap: anywhere;
+}
+
+.posts-index .listing-categories .badge {
+  margin-block-end: 0.2rem;
 }
 
 /* --- Listing table header consistency --- */
@@ -483,6 +493,7 @@ h2 {
 
 /* --- Posts date filters in the listing sidebar --- */
 .df-container {
+  padding-top: 1rem;
   padding-bottom: 0.75rem;
   margin-bottom: 0.75rem;
   border-bottom: 1px solid rgba(0, 0, 0, 0.08);

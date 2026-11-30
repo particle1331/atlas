@@ -1043,13 +1043,15 @@ def test_code_catalog_source_browser_lists_committed_folders_with_visible_backli
     assert '<span class="input-group-text" aria-hidden="true"><svg' in index
     assert "Browse source folders" not in index
     assert 'id="code-tag-filter"' in index
-    assert index.count('<option value="Python">Python</option>') == 1
-    assert '<option value="R&amp;D">R&amp;D</option>' in index
+    assert index.count('<option value="Python">Python (2)</option>') == 1
+    assert '<option value="R&amp;D">R&amp;D (1)</option>' in index
+    assert '<option value="">All tags (3)</option>' in index
+    assert '<th scope="col">Updated</th>' in index
     assert '<option value="Hidden">' not in index
-    assert (
-        "../code/zeta/index.html"
-        in store.path("frontend/posts/example.ipynb").read_text()
-    )
+    post = nb.load(store.path("frontend/posts/example.ipynb").read_bytes())
+    assert "../code/zeta/index.html" in nb.source(post["cells"][1])
+    meta, _ = split_document(nb.source(post["cells"][0]))
+    assert meta["atlas-source"] == '<a href="./code/zeta/index.html">Code</a>'
     for name in ("ignored", ".hidden", "credentials", "local"):
         assert f"./code/{name}/" not in index
     browser = store.path("frontend/code/zeta")

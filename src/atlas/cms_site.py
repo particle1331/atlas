@@ -7,6 +7,7 @@ import re
 import shutil
 import stat
 import tempfile
+from collections import Counter
 from collections.abc import Callable
 from copy import deepcopy
 from datetime import datetime, timezone
@@ -589,7 +590,7 @@ def code_catalog(
             if len(parts) >= 2 and parts[0] == "code":
                 linked_posts.setdefault(PurePosixPath(*parts[:2]), []).append(post)
     rows = []
-    all_tags: set[str] = set()
+    tag_counts: Counter[str] = Counter()
     for folder in folders:
         name = folder.path.name
         relative = source_page(PurePosixPath(name))
@@ -599,7 +600,7 @@ def code_catalog(
             {tag.strip() for tag in fields.get("tags", [])},
             key=lambda tag: (tag.casefold(), tag),
         )
-        all_tags.update(tags)
+        tag_counts.update(tags)
         badges = " ".join(
             f'<span class="badge rounded-pill text-bg-secondary" data-code-tag>{escape(tag)}</span>'
             for tag in tags
@@ -659,15 +660,17 @@ def code_catalog(
     )
     if rows:
         tags_filter = ""
-        if all_tags:
+        if tag_counts:
             options = "".join(
-                f'<option value="{escape(tag)}">{escape(tag)}</option>'
-                for tag in sorted(all_tags, key=lambda tag: (tag.casefold(), tag))
+                f'<option value="{escape(tag)}">{escape(tag)} ({tag_counts[tag]})</option>'
+                for tag in sorted(tag_counts, key=lambda tag: (tag.casefold(), tag))
             )
             tags_filter = (
                 '<label for="code-tag-filter" class="visually-hidden">Filter by tag</label>'
                 '<select id="code-tag-filter" class="form-select form-select-sm w-auto" aria-controls="code-folder-list">'
-                '<option value="">All tags</option>' + options + "</select>"
+                f'<option value="">All tags ({len(rows)})</option>'
+                + options
+                + "</select>"
             )
         listing = raw_html(
             '<div id="code-folder-controls" class="listing-actions-group" hidden>'
@@ -676,7 +679,7 @@ def code_catalog(
             + "</div>"
             + '<div class="table-responsive">'
             '<table class="table table-striped" id="code-folder-list">'
-            '<thead><tr><th scope="col">Last modified</th><th scope="col">Folder</th>'
+            '<thead><tr><th scope="col">Updated</th><th scope="col">Folder</th>'
             '<th scope="col">Description</th><th scope="col">Tags</th>'
             '<th scope="col">Referenced by</th></tr></thead>'
             "<tbody>\n" + "\n".join(rows) + "\n</tbody></table></div>"
@@ -849,12 +852,18 @@ def generate(
                 elif files is not None:
                     href = write_source_browser(stage, record, files)
                 if href is not None:
+                    listing_href = posixpath.normpath(posixpath.join("posts", href))
+                    meta["atlas-source"] = (
+                        f'<a href="./{escape(listing_href)}">Code</a>'
+                    )
                     shortcut = f"[📁 `source`]({href}){{.source-browser-link}}"
                     meta["margin-header"] = shortcut
                     # Quarto hides the margin sidebar below the md breakpoint.
                     source_cell = nb.cell(f"::: {{.d-md-none}}\n{shortcut}\n:::")
                     source_cell["id"] = "cms-source-browser"
                     value["cells"].insert(0, source_cell)
+                else:
+                    meta["atlas-source"] = "—"
                 metadata_cell = nb.cell(document(meta).decode())
                 metadata_cell["id"] = "cms-metadata"
                 value["cells"].insert(0, metadata_cell)

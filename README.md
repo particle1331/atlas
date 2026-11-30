@@ -264,8 +264,11 @@ To add a 📁 `source` link to a post, run
 `uv run at cms post edit post/<id> --code-path PATH`. Use an existing project
 directory relative to the workspace root, such as `code/my-project`.
 
-The site's **Code** tab lets you search committed folders by name, filter by tag,
-and browse files without opening a post first. Create one folder directly under
+The site's **Code** tab lets you search committed folders by name, filter by tag
+(with folder counts), and browse files without opening a post first. The
+**Source** column in **Posts** links to the browser when available. Posts are
+sorted by last update; the date archive filters by creation date (UTC).
+Create one folder directly under
 `code/` for each project and add its description and tags to `code/metadata.yaml`.
 Folders are sorted by the timestamp of the latest commit touching their contents
 (displayed as a UTC date). Post backlinks come from `code_path`: public builds

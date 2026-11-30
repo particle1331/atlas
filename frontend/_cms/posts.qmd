@@ -4,8 +4,8 @@ body-classes: posts-index
 page-layout: full
 grid:
   sidebar-width: 0px
-  body-width: 1080px
-  margin-width: 220px
+  body-width: 1240px
+  margin-width: 200px
   gutter-width: 32px
 sidebar: false
 toc: false
@@ -16,17 +16,23 @@ listing:
   contents: "posts/*.ipynb"
   type: table
   categories: true
-  sort: date desc
+  sort: date-modified desc
   sort-ui: false
   filter-ui: [title]
   page-size: 10
   date-format: iso
   fields:
-  - date
+  - date-modified
   - title
   - description
   - categories
   - reading-time
+  - atlas-source
+  field-display-names:
+    date-modified: Updated
+    categories: Tags
+    reading-time: Length
+    atlas-source: Source
 ---
 
 <script src="assets/posts-listing.js" defer></script>

@@ -2,7 +2,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const listing = document.getElementById("listing-listing");
   const list = window["quarto-listings"]?.["listing-listing"];
   const sidebar = document.getElementById("quarto-margin-sidebar");
-  if (!listing || !list || !sidebar) return;
+  if (!listing) return;
 
   const search = listing.querySelector(".quarto-listing-filter input");
   if (search) {
@@ -10,13 +10,29 @@ document.addEventListener("DOMContentLoaded", () => {
     search.setAttribute("aria-label", "Search posts by title");
   }
 
-  // Read the displayed ISO dates so archive months match the dates in the table.
+  for (const tags of listing.querySelectorAll("tbody .listing-categories")) {
+    const pills = tags.textContent.split(",").map((tag) => tag.trim()).filter(Boolean);
+    tags.replaceChildren(...pills.flatMap((tag) => {
+      const pill = document.createElement("span");
+      pill.className = "badge rounded-pill text-bg-secondary";
+      pill.textContent = tag;
+      return [pill, " "];
+    }));
+  }
+
+  if (!list || !sidebar) return;
+
+  // Quarto keeps the creation timestamp on each row even when the table only
+  // displays the modification date. Group by creation date in UTC.
   const dates = new Map();
   const years = new Map();
   for (const item of list.items) {
-    const date = item.values()["listing-date"]?.match(/^(\d{4})-(\d{2})-/);
-    if (!date) continue;
-    const [, year, month] = date;
+    const timestamp = item.elm.dataset.listingDateSort;
+    if (!timestamp) continue;
+    const created = new Date(Number(timestamp));
+    if (Number.isNaN(created.getTime())) continue;
+    const year = String(created.getUTCFullYear());
+    const month = String(created.getUTCMonth() + 1).padStart(2, "0");
     dates.set(item, { year, month });
     if (!years.has(year)) years.set(year, new Map());
     const months = years.get(year);
@@ -58,7 +74,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const heading = document.createElement("h5");
   heading.id = "posts-date-filter-title";
   heading.className = "df-title";
-  heading.textContent = "Date";
+  heading.textContent = "Date Created";
+  heading.title = "Filter by creation date";
   container.append(heading);
 
   const makeButton = (label, count, className, onClick) => {
