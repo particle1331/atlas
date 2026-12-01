@@ -101,3 +101,23 @@ multiple-choice questions, then asks eight open-ended questions one at a time.
 After feedback on an open-ended answer, ask a follow-up, revise your answer,
 or say `next`. Say `wrap up` at any point for feedback based on what you've
 answered and pointers to Atlas sections to reread.
+
+## Guided book reading
+
+Run `/read-book <pdf-path> <selector>` in OpenCode for a guided reading of a
+local PDF. Quote paths with spaces. Use a heading such as `preface`, a numbered
+chapter or section such as `chapter1` or `section1.3`, or one-based PDF pages
+such as `page4` or `pages10-17`. PDF page numbers are positions in the file,
+not printed page labels.
+
+```text
+/read-book ".tmp/An Illustrated Guide to AI Agents.pdf" preface
+/read-book ~/Downloads/book.pdf chapter1
+/read-book ~/Downloads/book.pdf section1.3
+/read-book ~/Downloads/book.pdf page4
+/read-book ~/Downloads/book.pdf pages10-17
+```
+
+The command stays in the current conversation. It reads the selected passage
+before explaining it, includes a roadmap table, and ends with a note on what
+it left out. It does not modify the PDF or the repository.
