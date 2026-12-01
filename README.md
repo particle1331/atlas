@@ -739,7 +739,14 @@ The hook runs `uv run --locked at cms scan-secrets --staged` over the full index
 not just changed lines. This checks what the next commit would contain without
 blocking a cleanup commit over a secret present only in `HEAD`.
 
-Pages CI runs after a push: it can block publication, not prevent a credential
-from reaching the remote. Enable GitHub secret scanning and push protection if
-available. Revoke or rotate any real credential that has been committed, even
-if a later commit removes it.
+A full Gitleaks scan of around 3,000 source and content files can add noticeable
+time in GitHub Actions. Direct pushes to `master` aren't allowed, so the
+[Pages build](#deploy-to-github-pages) runs automatically when a PR is merged,
+not when it's opened or updated. PR merges are roughly an order of magnitude
+less frequent than commits, so the scan cost is manageable.
+
+Because Pages CI runs after changes reach `master`, it can block publication,
+but it can't prevent a credential from reaching the remote. The local pre-commit
+hook helps close that gap by blocking commits when it detects secrets. Neither
+scan catches everything: keep credentials out of source and content files, and
+revoke or rotate any credential that was committed, even if you later remove it.
