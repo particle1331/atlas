@@ -44,22 +44,40 @@ unavailable, say what you could not verify; don't claim complete coverage.
 Start with the book title, the passage title or selector, and the PDF page
 range actually covered. Write for a first-time learner in plain, precise
 prose. Use separate paragraphs, each beginning with a **bold label** and
-covering one subtopic. Make each paragraph build on the previous one. Show
-what problem calls for an idea before defining it, what the idea adds, and
-how it leads to the next one. Cut filler, not motivation; aim for economy
-sentence by sentence, not a word count.
+covering one subtopic. Make each paragraph build on the previous one.
+Explain what problem calls for an idea before defining it, what the idea
+adds, and how it leads to the next one. Cut filler, not motivation.
 
 Keep all substantive points, including assumptions, distinctions, scope
-limits, caveats, and practical advice. In technical passages, preserve the
-reasoning that supports conclusions, including the essential steps in
-derivations or arguments. Keep examples that do real explanatory work. If
-you add an example, label it **My example** and distinguish it from the book.
-Paraphrase rather than closely reproducing the prose.
+limits, caveats, and practical advice. Preserve the reasoning that supports
+technical conclusions, including the essential steps in derivations or
+arguments. Keep examples that do explanatory work. If you add your own,
+label it **My example**. Paraphrase rather than closely reproducing the prose.
+
+Interleave pointers to figures, tables, code snippets, equations,
+derivations, and worked examples directly in the paragraphs where they help
+explain an idea.
+
+- Give the verified PDF page number or range, counted from the first page
+  of the file. Use the item's number or label when it has one, such as
+  **Figure 1‑13 (PDF p. 33)**. For unnumbered material, use a recognizable
+  name or identifier, such as **`TinyAgent` class (PDF pp. 53–54)**.
+- For a figure or table, say what it shows, what to notice, and why it
+  matters to the point being explained. Group related figures when
+  comparing them is useful, but keep their individual page pointers clear.
+- For code, point to where the snippet starts and continues, then explain
+  the key steps and what it actually does or returns. For an equation,
+  derivation, or worked example, show the essential steps, assumptions,
+  and conclusion rather than simply pointing to the page.
+- Include pointers for all substantive items in the requested passage.
+  Do not invent labels, page numbers, or missing details. If an item is
+  unreadable or unavailable, say what you could not verify.
 
 Include a compact roadmap table for quick reference. Use chapters if the
-passage lays out the book; otherwise map the requested passage's sections
-or main steps. Include PDF page references where useful and verified. The
-table is an index to the explanation, not a replacement for it.
+passage lays out the book; otherwise map the requested passage’s sections
+or main steps. Include verified PDF page references where useful. The table
+is an index to the explanation, not a replacement for it or a separate
+catalog of figures and examples.
 
 End with a brief **What I skipped.** paragraph naming the material left out.
 Distinguish editorial cuts from gaps in what you could read.
