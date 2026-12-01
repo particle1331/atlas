@@ -3,11 +3,12 @@
 
 QUARTO ?= quarto
 QUARTO_VERSION := 1.10.18
+UV_VERSION := 0.11.29
+GITLEAKS_VERSION := 8.30.1
 PORT ?= 4200
 SOURCES ?= 1
 
 init:
-	@command -v gitleaks >/dev/null || { echo 'Install Gitleaks before running make init.' >&2; exit 1; }
 	@test -x .githooks/pre-commit || { echo 'The Atlas pre-commit hook is missing or not executable.' >&2; exit 1; }
 	@prefix=$$(git rev-parse --show-prefix) && test -z "$$prefix" || { echo 'Run make init from the Atlas Git root.' >&2; exit 1; }; \
 	if path=$$(git config --get core.hooksPath); then \
@@ -21,22 +22,63 @@ init:
 				echo 'Existing Git hooks would be bypassed; see README.md.' >&2; exit 1; \
 			fi; \
 		done; \
+	fi
+	@set -eu; \
+	if ! command -v gitleaks >/dev/null 2>&1; then \
+		if [ ! -x "$$HOME/.local/bin/gitleaks" ]; then \
+			case "$$(uname -s)/$$(uname -m)" in \
+				Linux/x86_64) platform=linux_x64; hash=551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb ;; \
+				Linux/aarch64|Linux/arm64) platform=linux_arm64; hash=e4a487ee7ccd7d3a7f7ec08657610aa3606637dab924210b3aee62570fb4b080 ;; \
+				Darwin/x86_64) platform=darwin_x64; hash=dfe101a4db2255fc85120ac7f3d25e4342c3c20cf749f2c20a18081af1952709 ;; \
+				Darwin/arm64) platform=darwin_arm64; hash=b40ab0ae55c505963e365f271a8d3846efbc170aa17f2607f13df610a9aeb6a5 ;; \
+				*) echo 'Unsupported platform; install Gitleaks $(GITLEAKS_VERSION) manually.' >&2; exit 1 ;; \
+			esac; \
+			tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
+			archive="gitleaks_$(GITLEAKS_VERSION)_$$platform.tar.gz"; \
+			curl --fail --location --silent --show-error --output "$$tmp/$$archive" \
+				"https://github.com/gitleaks/gitleaks/releases/download/v$(GITLEAKS_VERSION)/$$archive"; \
+			(cd "$$tmp"; \
+				if command -v sha256sum >/dev/null 2>&1; then \
+					printf '%s  %s\n' "$$hash" "$$archive" | sha256sum -c -; \
+				else \
+					printf '%s  %s\n' "$$hash" "$$archive" | shasum -a 256 -c -; \
+				fi); \
+			tar -xzf "$$tmp/$$archive" -C "$$tmp" gitleaks; \
+			"$$tmp/gitleaks" version >/dev/null; \
+			mkdir -p "$$HOME/.local/bin"; \
+			install -m 755 "$$tmp/gitleaks" "$$HOME/.local/bin/gitleaks"; \
+		fi; \
+		printf '%s\n' 'For this shell, run: export PATH="$$HOME/.local/bin:$$PATH"'; \
+	fi
+	@set -eu; \
+	if ! command -v uv >/dev/null 2>&1; then \
+		export PATH="$$HOME/.local/bin:$$PATH"; \
+		if [ ! -x "$$HOME/.local/bin/uv" ]; then \
+			tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
+			curl --fail --location --silent --show-error --output "$$tmp/uv-installer.sh" \
+				"https://github.com/astral-sh/uv/releases/download/$(UV_VERSION)/uv-installer.sh"; \
+			UV_INSTALL_DIR="$$HOME/.local/bin" UV_NO_MODIFY_PATH=1 sh "$$tmp/uv-installer.sh"; \
+		fi; \
+		printf '%s\n' 'For this shell, run: export PATH="$$HOME/.local/bin:$$PATH"'; \
 	fi; \
-	git config --local core.hooksPath .githooks
-	@os=$$(uname -s) || exit 1; \
+	os=$$(uname -s); \
 	if [ "$$os" = Linux ]; then \
 		export UV_PROJECT_ENVIRONMENT="$$HOME/.local/share/atlas/venv"; \
-		uv sync --locked || exit 1; \
-		setting='export UV_PROJECT_ENVIRONMENT="$$HOME/.local/share/atlas/venv"'; \
 		env_file=/etc/sandbox-persistent.sh; \
+		for setting in \
+			'export PATH="$$HOME/.local/bin:$$PATH"' \
+			'export UV_PROJECT_ENVIRONMENT="$$HOME/.local/share/atlas/venv"' \
+			"alias at='uv run at'"; do \
+			if [ -f "$$env_file" ] && [ -w "$$env_file" ]; then \
+				grep -Fxq "$$setting" "$$env_file" || printf '\n%s\n' "$$setting" >> "$$env_file" || exit 1; \
+			else \
+				printf '%s\n' "$$setting"; \
+			fi; \
+		done; \
 		if [ -f "$$env_file" ] && [ -w "$$env_file" ]; then \
-			grep -Fxq "$$setting" "$$env_file" || printf '\n%s\n' "$$setting" >> "$$env_file" || exit 1; \
-			setting='export PATH="$$HOME/.local/bin:$$PATH"'; \
-			grep -Fxq "$$setting" "$$env_file" || printf '\n%s\n' "$$setting" >> "$$env_file" || exit 1; \
 			printf '%s\n' 'For this shell, run: . /etc/sandbox-persistent.sh'; \
-		else \
-			printf 'For later uv commands, set: %s\n' "$$setting"; \
 		fi; \
+		uv sync --locked; \
 	else \
 		uv sync --locked; \
 	fi
@@ -59,6 +101,7 @@ init:
 		ln -sf "$$dir/bin/quarto" "$$HOME/.local/bin/quarto"; \
 		printf '%s\n' 'For this shell, run: export PATH="$$HOME/.local/bin:$$PATH"'; \
 	fi
+	@git config --local core.hooksPath .githooks
 	@printf '%s\n' 'Atlas setup complete. The secret-scanning pre-commit hook is enabled for this clone (.githooks).'
 
 preview:

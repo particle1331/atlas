@@ -11,25 +11,27 @@ This README covers setup, user workflows and site behavior.
 **We use Docker Sandboxes for local development.** Run the setup and development
 commands below inside your sandbox unless a step says to run it on the host.
 
-Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and
-[Gitleaks](https://github.com/gitleaks/gitleaks) (`brew install gitleaks` on macOS).
 Run this from the repository root:
 
 ```sh
 make init
 ```
 
-`make init` enables the [secret-scanning Git hook](#secret-scanning) in this
-clone, installs the locked Python dependencies and ensures Quarto **1.10.18**
-(the Pages CI version) is available. It confirms that the hook is
-enabled; the scan runs when you commit, not during setup. Cloning does not enable
-hooks from the cloned repository or copy its local Git configuration.
+`make init` uses an existing [uv](https://docs.astral.sh/uv/getting-started/installation/)
+installation or installs it into `~/.local/bin`, then syncs the locked Python
+dependencies. It uses an existing [Gitleaks](https://github.com/gitleaks/gitleaks)
+installation or downloads the checksum-verified **8.30.1** release to install it
+in `~/.local/bin`. It also ensures Quarto **1.10.18** is available and enables
+the [secret-scanning Git hook](#secret-scanning) in this clone. The hook runs
+the scan when you commit. Cloning does not enable hooks from the cloned
+repository or copy its local Git configuration.
 
 If the expected Quarto version is not already available, setup downloads the
 official portable release to `~/.local/share/atlas/quarto-1.10.18`, linked from
 `~/.local/bin/quarto`. Linux x86_64/ARM64 and macOS are supported without `sudo`.
 Follow any printed `PATH` instruction; outside a sandbox, also add it to your
-shell startup file. Keep `QUARTO_VERSION` in `Makefile` aligned with Pages CI.
+shell startup file. Keep `QUARTO_VERSION` and `GITLEAKS_VERSION` in `Makefile`
+aligned with Pages CI.
 
 Run `make doctor` to [scan the local workspace for secrets](#secret-scanning),
 including Git-ignored files except local `.env` files and `.venv` directories,
@@ -44,16 +46,25 @@ on both sides, and the two environments are not interchangeable.
 
 On Linux, including Docker Sandboxes, `make init` uses
 `~/.local/share/atlas/venv`. If `/etc/sandbox-persistent.sh` exists and is
-writable, it adds the export unless the line is already there. New sandbox
-shells pick it up automatically; in your current shell, run
-`. /etc/sandbox-persistent.sh`. If the file is missing or read-only,
-`make init` prints the command to run before using `uv`:
+writable, it saves the environment setting and aliases `at` to `uv run at`.
+New sandbox shells load these settings automatically. In a shell that was
+already open before setup, run:
+
+```sh
+. /etc/sandbox-persistent.sh
+```
+
+If the file is missing or read-only, `make init` prints the settings to apply
+in your shell, including:
 
 ```sh
 export UV_PROJECT_ENVIRONMENT="$HOME/.local/share/atlas/venv"
+alias at='uv run at'
 ```
 
-After recreating a sandbox, run `make init` again.
+After recreating a sandbox, run `make init` again. From the Atlas root,
+`uv run which python` should print a path under
+`$HOME/.local/share/atlas/venv/bin`, and `at --help` opens the Atlas CLI help.
 
 **On your Mac**, leave the variable unset so `uv` uses `.venv`. Leave a working
 `.venv` as is. If the sandbox already replaced it with a Linux environment,
@@ -669,6 +680,7 @@ Project slash commands live in `.opencode/commands/` and run inside OpenCode.
 | --- | --- |
 | `/commit` | Review changes, group related work and create local Conventional Commits. Does not push or rewrite history. |
 | [`/quiz`](.opencode/README.md#technical-mock-assessments) | Run a technical mock assessment on an Atlas post or collection. |
+| [`/read-book`](.opencode/README.md#guided-book-reading) | Get a guided reading of a chapter, section, or page range in a local PDF. |
 | `/reload` | Force a configuration refresh after editing agents or commands. |
 
 Pass optional guidance after `/commit`:

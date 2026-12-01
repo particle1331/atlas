@@ -32,8 +32,9 @@ Use `at pdf` to inspect local PDFs. See the [PDF tools](README.md#pdf-tools).
   cells or records and inspect `notebook diff` and `git diff` as applicable.
   Run relevant pytest tests for CLI implementation changes. Prose-only edits
   outside `/commit` can skip the full `make doctor` checks.
-- Run the [repository secret scan](README.md#secret-scanning) before sharing
-  changes. Never print suspected credential values.
+- [Secret scanning](README.md#secret-scanning) runs at commit time and in CI;
+  no separate scan is required for ordinary edits. Never print suspected
+  credential values.
 
 ## Commit command handoff
 
