@@ -1,0 +1,6 @@
+- can expose tool calls for node builder. so users can just chat with an assistant. 
+- automatic runs and assistant can suggest, or flag HITL ground truth if it conflicts
+- avoid death cycles
+- avoid overfitting on wrong labels
+- have validation set that model is not able to see and only human is able to review
+- have a way of surfacing it in a clear workflow in the UI

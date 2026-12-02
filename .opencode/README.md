@@ -102,6 +102,13 @@ After feedback on an open-ended answer, ask a follow-up, revise your answer,
 or say `next`. Say `wrap up` at any point for feedback based on what you've
 answered and pointers to Atlas sections to reread.
 
+## EPUB to PDF
+
+For a reading PDF, ask OpenCode: `@epub-to-pdf convert @.tmp/book.epub`. The
+[skill](skills/epub-to-pdf/SKILL.md) uses a reusable red-and-black layout with a
+clickable table of contents, PDF bookmarks, and proportional figures. By default
+it saves the PDF beside the EPUB without overwriting an existing file.
+
 ## Guided book reading
 
 Run `/read-book <pdf-path> <selector>` in OpenCode for a guided reading of a
@@ -121,3 +128,4 @@ not printed page labels.
 The command stays in the current conversation. It reads the selected passage
 before explaining it, includes a roadmap table, and ends with a note on what
 it left out. It does not modify the PDF or the repository.
+or linking a companion project.
