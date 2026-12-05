@@ -25,7 +25,14 @@ they matter. See the [notebook tools](../../../README.md#notebook-tools).
   builds leave saved execution alone. Clear outputs deliberately and preserve
   unrelated results. Keep recovery files in `.atlas/cms/edits/` and
   `.atlas/cms/execution-conflicts/`. See [saved execution](../../../README.md#saved-execution).
-- Use the post's CMS `code_path` and the release manifest to select matching
-  code under `code/`. Treat imported weekly snapshots as read-only and
-  keep adaptations separate. Keep only public sidecars beside notebooks
-  because sync copies them to the frontend. See [supporting code](../../../code/README.md).
+- Direct imports of Atlas companion code must resolve to the project named
+  by the post's CMS `code_path`. Verify that referenced helpers exist and
+  prefer their normal package imports over `sys.path` changes. Use the
+  release manifest for pinned snapshots. Treat imported weekly snapshots as
+  read-only and keep adaptations separate.
+- When a notebook needs a project kernel, use `at notebook kernels` to confirm
+  the documented name and pass it with `--kernel` to `at notebook run`.
+  If setup is missing, report the project's setup instructions rather than
+  guessing a kernel, installing anything implicitly, or editing metadata.
+  Keep only public sidecars beside notebooks because sync copies them to
+  the frontend. See [supporting code](../../../code/README.md).

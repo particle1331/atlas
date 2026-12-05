@@ -7,6 +7,7 @@ UV_VERSION := 0.11.29
 GITLEAKS_VERSION := 8.30.1
 PORT ?= 4200
 SOURCES ?= 1
+ATLAS_UV = UV_PROJECT_ENVIRONMENT=.venv uv --directory . --project .
 
 init:
 	@test -x .githooks/pre-commit || { echo 'The Atlas pre-commit hook is missing or not executable.' >&2; exit 1; }
@@ -61,26 +62,15 @@ init:
 		fi; \
 		printf '%s\n' 'For this shell, run: export PATH="$$HOME/.local/bin:$$PATH"'; \
 	fi; \
-	os=$$(uname -s); \
-	if [ "$$os" = Linux ]; then \
-		export UV_PROJECT_ENVIRONMENT="$$HOME/.local/share/atlas/venv"; \
-		env_file=/etc/sandbox-persistent.sh; \
+	$(ATLAS_UV) sync --locked; \
+	env_file=/etc/sandbox-persistent.sh; \
+	if [ -f "$$env_file" ] && [ -w "$$env_file" ]; then \
 		for setting in \
 			'export PATH="$$HOME/.local/bin:$$PATH"' \
-			'export UV_PROJECT_ENVIRONMENT="$$HOME/.local/share/atlas/venv"' \
 			"alias at='uv run at'"; do \
-			if [ -f "$$env_file" ] && [ -w "$$env_file" ]; then \
-				grep -Fxq "$$setting" "$$env_file" || printf '\n%s\n' "$$setting" >> "$$env_file" || exit 1; \
-			else \
-				printf '%s\n' "$$setting"; \
-			fi; \
+			grep -Fxq "$$setting" "$$env_file" || printf '\n%s\n' "$$setting" >> "$$env_file"; \
 		done; \
-		if [ -f "$$env_file" ] && [ -w "$$env_file" ]; then \
-			printf '%s\n' 'For this shell, run: . /etc/sandbox-persistent.sh'; \
-		fi; \
-		uv sync --locked; \
-	else \
-		uv sync --locked; \
+		printf '%s\n' 'For this shell, run: . /etc/sandbox-persistent.sh'; \
 	fi
 	@set -eu; \
 	if [ "$$("$(QUARTO)" --version 2>/dev/null || true)" != "$(QUARTO_VERSION)" ]; then \
@@ -105,24 +95,24 @@ init:
 	@printf '%s\n' 'Atlas setup complete. The secret-scanning pre-commit hook is enabled for this clone (.githooks).'
 
 preview:
-	QUARTO="$(QUARTO)" uv run at cms preview --port $(PORT) $(if $(filter 0,$(SOURCES)),--no-source-browser)
+	QUARTO="$(QUARTO)" $(ATLAS_UV) run at cms preview --port $(PORT) $(if $(filter 0,$(SOURCES)),--no-source-browser)
 
 build:
-	QUARTO="$(QUARTO)" uv run at cms build
+	QUARTO="$(QUARTO)" $(ATLAS_UV) run at cms build
 
 build-pages:
 	@if [ -e frontend/_site ] || [ -L frontend/_site ]; then \
 		echo 'A Pages build requires a clean checkout without frontend/_site.' >&2; \
 		exit 1; \
 	fi
-	QUARTO="$(QUARTO)" uv run --locked pytest -q tests/test_cms.py tests/test_cms_secrets.py -k 'source_browser or pages_artifact or both_render_profiles or cms_secrets'
-	QUARTO="$(QUARTO)" uv run --locked at cms build --for-pages
+	QUARTO="$(QUARTO)" $(ATLAS_UV) run --locked pytest -q tests/test_cms.py tests/test_cms_secrets.py -k 'source_browser or pages_artifact or both_render_profiles or cms_secrets'
+	QUARTO="$(QUARTO)" $(ATLAS_UV) run --locked at cms build --for-pages
 
 opencode-sbx:
 	sbx run -e OPENCODE_CLI_CONFIG_CONTENT='{"keybinds":{"input.select.all":"ctrl+shift+a","input.select.line.home":"none"}}' opencode-atlas .
 
 doctor:
 	@status=0; \
-	uv run --locked at cms scan-secrets --workspace || status=1; \
-	uv run pytest --cov=atlas --cov-branch --cov-report=term-missing || status=1; \
+	$(ATLAS_UV) run --locked at cms scan-secrets --workspace || status=1; \
+	$(ATLAS_UV) run --locked pytest --cov=atlas --cov-branch --cov-report=term-missing || status=1; \
 	exit $$status

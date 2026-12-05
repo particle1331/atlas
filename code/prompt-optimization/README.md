@@ -4,15 +4,18 @@ Prompt Lab is a standalone Flet workbench for projects that label each document 
 
 ## Start
 
-With [uv](https://docs.astral.sh/uv/) installed, run from this directory:
+With [uv](https://docs.astral.sh/uv/) installed, run from this directory inside
+the sandbox:
 
 ```bash
-uv run python app.py --web
+uv run --locked python app.py --web
 # Or open the native desktop app:
-uv run python app.py
+uv run --locked python app.py
 ```
 
-The web app listens at `http://127.0.0.1:8550` by default. If your shell sets `UV_PROJECT_ENVIRONMENT` for another project, prefix these commands with `UV_PROJECT_ENVIRONMENT=.venv` to keep this app's environment separate.
+The web app listens at `http://127.0.0.1:8550` by default. uv installs into
+this project's `.venv`, separate from the Atlas CLI. See
+[project Python environments](../README.md#python-environments).
 
 The default demo includes eight synthetic IT help-desk tickets with initial reports, replies, internal notes, and handoffs. It scores the support team’s handling, not the quality of the requester’s report or just whether an issue was fixed. Each indicator comes with a sample rubric:
 
@@ -25,7 +28,8 @@ Six tickets have labels and explanations for all three indicators; the other two
 Each SQLite workspace is one project. Set `PROMPT_LAB_DB=/path/to/workspace.sqlite3` to select it. The default location is `$XDG_DATA_HOME/prompt-lab/workspace.sqlite3` (or `~/.local/share/prompt-lab/workspace.sqlite3`). To try the IT demo without touching your existing project, start it with a new database:
 
 ```bash
-PROMPT_LAB_SEED=it PROMPT_LAB_DB=./it-tickets.sqlite3 uv run python app.py --web
+PROMPT_LAB_SEED=it PROMPT_LAB_DB=./it-tickets.sqlite3 \
+  uv run --locked python app.py --web
 ```
 
 `PROMPT_LAB_SEED` only affects a new database: `it` is the default, `supplier` loads the original supplier-reporting demo, and `0` starts an empty project.
@@ -65,10 +69,10 @@ By default, the **Demo keyword matcher** runs entirely offline. The orange **Off
 
 #### DeepSeek
 
-The preset uses the Week 1 notebook’s `https://api.deepseek.com` base URL, `deepseek-flash` model, and `DEEPSEEK_API_KEY` variable. Set the key in your shell, or put `DEEPSEEK_API_KEY=...` in a private `.env` in this project and add `--env-file .env` after `uv run`. Then launch:
+The preset uses the Week 1 notebook’s `https://api.deepseek.com` base URL, `deepseek-flash` model, and `DEEPSEEK_API_KEY` variable. Set the key in your shell, or put `DEEPSEEK_API_KEY=...` in a private `.env` in this project and add `--env-file .env` before `python`. Then launch:
 
 ```bash
-PROMPT_LAB_PROVIDER=deepseek uv run python app.py --web
+PROMPT_LAB_PROVIDER=deepseek uv run --locked python app.py --web
 ```
 
 Open **Evaluation**, choose an indicator, select **Working draft**, and run it. Thinking is off by default for a faster first run. Set `PROMPT_LAB_DEEPSEEK_THINKING=1` to use low-effort thinking as in the notebook. Prompt Lab uses the final `content` for classification; it does not log `reasoning_content`. Set `PROMPT_LAB_MODEL` to override the model ID.
@@ -78,7 +82,7 @@ Open **Evaluation**, choose an indicator, select **Working draft**, and run it. 
 ```bash
 PROMPT_LAB_MODEL=your-model \
 PROMPT_LAB_BASE_URL=http://127.0.0.1:11434/v1 \
-uv run python app.py --web
+uv run --locked python app.py --web
 ```
 
 Set `PROMPT_LAB_API_KEY` in your shell if the endpoint needs it. With a model set and no base URL specified, requests go to `https://api.openai.com/v1`. The selected endpoint receives the rubric question and guidance as a system prompt and the document text as a separate user message. Only opt in with data and endpoints approved for that use. Scoring sends one request per question per labeled document. The app does not search for or rewrite prompts automatically.
@@ -86,7 +90,7 @@ Set `PROMPT_LAB_API_KEY` in your shell if the endpoint needs it. With a model se
 ### Labeler-only mode
 
 ```bash
-PROMPT_LAB_ROLE=labeler uv run python app.py --web --port 8551
+PROMPT_LAB_ROLE=labeler uv run --locked python app.py --web --port 8551
 ```
 
 Initialize the database once as an editor. Point both processes at the same `PROMPT_LAB_DB` to work on the same documents and ground truth. The labeler process can read documents and indicator definitions, save labels, and work with passage notes; it cannot import data, edit indicators, view prompts, manage versions, run evaluations, or access project settings through the app. This is launch-time access control for a trusted local environment, not per-user authentication. Do not give labelers direct access to the SQLite file or an editor process if the prompts must be private. Do not expose either web process publicly without adding real authentication and authorization.
@@ -94,5 +98,5 @@ Initialize the database once as an editor. Point both processes at the same `PRO
 ## Test
 
 ```bash
-uv run python -m unittest discover -s tests -v
+uv run --locked python -m unittest discover -s tests -v
 ```

@@ -20,6 +20,12 @@ Use `at pdf` to inspect local PDFs. See the [PDF tools](README.md#pdf-tools).
 - Edit canonical notebooks through `at notebook`, and use `at cms` for managed
   backend records. Preserve immutable IDs, source filenames on title changes,
   and publication state unless the task requires changing it.
+- Keep Atlas in the root `.venv`. Use native uv commands in each runnable
+  project under `code/` and keep imported snapshots unchanged. A post's
+  `code_path` must name the project providing its companion code. Pass the
+  documented project kernel explicitly for notebook runs that need one;
+  don't install companion dependencies into Atlas. See
+  [project environments](code/README.md#python-environments).
 - Edit site templates, configuration, theme assets and `_metadata.yml` under
   `frontend/`. Regenerate projected pages through CMS sync. Treat
   `frontend/_site/`, `frontend/_site-preview/` and `.atlas/cms/` as generated

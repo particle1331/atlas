@@ -48,11 +48,14 @@ docker compose --project-name rag-week1 config --quiet
 docker compose --project-name rag-week1 up --build -d
 ```
 
-Use each release's own dependencies and Python version, separately from Atlas's
-environment. Run only one course stack at a time: published ports and explicit
-container names can conflict despite different Compose project names. Stop the
-current stack with `docker compose --project-name rag-week1 down` before changing
-weeks; do not routinely add `--volumes`, which deletes stored state. Review
+The Docker lab needs no sandbox-side venv. For Python-only work, copy the
+selected release and run `uv sync --locked` in the copy. This keeps the
+local `.venv` out of the Docker build context and leaves the pinned source
+and lockfile unchanged. Run only one course stack at a time: published
+ports and explicit container names can conflict despite different Compose
+project names. Stop the current stack with
+`docker compose --project-name rag-week1 down` before changing weeks; do not
+routinely add `--volumes`, which deletes stored state. Review
 volume reuse and schema/model compatibility before starting another release.
 The upstream instructions include development credentials, exposed services,
 and sometimes destructive reset commands; do not treat them as public-host

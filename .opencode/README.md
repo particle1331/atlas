@@ -128,4 +128,32 @@ not printed page labels.
 The command stays in the current conversation. It reads the selected passage
 before explaining it, includes a roadmap table, and ends with a note on what
 it left out. It does not modify the PDF or the repository.
-or linking a companion project.
+
+### Turn a reading into a draft post
+
+After a guided reading and any follow-up questions, run `/reading-post` in
+the same conversation. It combines the reading and discussion into a
+standalone Atlas draft without publishing or committing it.
+
+```text
+/reading-post
+/reading-post --title "Scheduling in Airflow 3" --focus "Data-aware scheduling"
+/reading-post --project airflow-examples
+```
+
+The command imports original book figures as attributed Quarto figures when
+reuse is authorized. If it can't use the original, it cites and explains the
+figure in prose instead of redrawing it. It saves notebook-language examples
+as code cells and runs them when useful and safe.
+Short, self-contained examples can stay in the notebook without a project.
+If the draft belongs in a collection, name it in the conversation. The
+command can reuse a suitable project only if another post in that collection
+already links to it. `--project` requests reuse by folder name or
+`workspace/member`; it does not bypass that rule.
+
+When a companion is needed, the command prefers a new project under `code/`.
+Before creating it, the command asks you to approve the name, confirm whether
+the project is shared by the collection or dedicated to the post, and fill in
+missing setup details. Standalone posts get a dedicated project if they need
+one. The command sets `code_path` to the exact companion directory for both
+new and reused projects.

@@ -18,10 +18,11 @@ make init
 ```
 
 `make init` uses an existing [uv](https://docs.astral.sh/uv/getting-started/installation/)
-installation or installs it into `~/.local/bin`, then syncs the locked Python
-dependencies. It uses an existing [Gitleaks](https://github.com/gitleaks/gitleaks)
-installation or downloads the checksum-verified **8.30.1** release to install it
-in `~/.local/bin`. It also ensures Quarto **1.10.18** is available and enables
+installation or installs it into `~/.local/bin`, then syncs Atlas's locked Python
+dependencies into the repository root's `.venv`. It uses an existing
+[Gitleaks](https://github.com/gitleaks/gitleaks) installation or downloads the
+checksum-verified **8.30.1** release to install it in `~/.local/bin`.
+It also ensures Quarto **1.10.18** is available and enables
 the [secret-scanning Git hook](#secret-scanning) in this clone. The hook runs
 the scan when you commit. Cloning does not enable hooks from the cloned
 repository or copy its local Git configuration.
@@ -29,9 +30,8 @@ repository or copy its local Git configuration.
 If the expected Quarto version is not already available, setup downloads the
 official portable release to `~/.local/share/atlas/quarto-1.10.18`, linked from
 `~/.local/bin/quarto`. Linux x86_64/ARM64 and macOS are supported without `sudo`.
-Follow any printed `PATH` instruction; outside a sandbox, also add it to your
-shell startup file. Keep `QUARTO_VERSION` and `GITLEAKS_VERSION` in `Makefile`
-aligned with Pages CI.
+Follow any printed `PATH` instruction. Keep `QUARTO_VERSION` and `GITLEAKS_VERSION`
+in `Makefile` aligned with Pages CI.
 
 Run `make doctor` to [scan the local workspace for secrets](#secret-scanning),
 including Git-ignored files except local `.env` files and `.venv` directories,
@@ -40,36 +40,30 @@ fails if either check fails.
 
 ### Sandbox Python environment
 
-When your sandbox shares the Atlas checkout with a Mac, keep the sandbox's
-Linux virtual environment outside the checkout. Otherwise, `uv` uses `.venv`
-on both sides, and the two environments are not interchangeable.
-
-On Linux, including Docker Sandboxes, `make init` uses
-`~/.local/share/atlas/venv`. If `/etc/sandbox-persistent.sh` exists and is
-writable, it saves the environment setting and aliases `at` to `uv run at`.
-New sandbox shells load these settings automatically. In a shell that was
-already open before setup, run:
+Use the root `.venv` only from inside the sandbox, even if the checkout is shared
+with the host. If `/etc/sandbox-persistent.sh` exists and is writable, `make init`
+adds `~/.local/bin` to `PATH` and aliases `at` to `uv run at` for new sandbox
+shells. To load those settings in an already open shell, run:
 
 ```sh
 . /etc/sandbox-persistent.sh
 ```
 
-If the file is missing or read-only, `make init` prints the settings to apply
-in your shell, including:
+If the alias isn't available, use `uv run at` from the Atlas root. To verify the
+setup, run `uv run python -c 'import sys; print(sys.executable)'` and check that
+the path is inside this checkout's `.venv`.
 
-```sh
-export UV_PROJECT_ENVIRONMENT="$HOME/.local/share/atlas/venv"
-alias at='uv run at'
-```
+Upgrading from the old setup? Remove the line exporting `UV_PROJECT_ENVIRONMENT`
+to `$HOME/.local/share/atlas/venv` from `/etc/sandbox-persistent.sh` if present,
+then run `unset UV_PROJECT_ENVIRONMENT` in your current shell before `make init`.
+Keep `UV_PROJECT_ENVIRONMENT` unset globally so other uv projects use their own
+environments. If a leftover host `.venv` prevents setup, move it aside and rerun
+`make init` inside the sandbox.
 
-After recreating a sandbox, run `make init` again. From the Atlas root,
-`uv run which python` should print a path under
-`$HOME/.local/share/atlas/venv/bin`, and `at --help` opens the Atlas CLI help.
-
-**On your Mac**, leave the variable unset so `uv` uses `.venv`. Leave a working
-`.venv` as is. If the sandbox already replaced it with a Linux environment,
-delete only that broken `.venv` and run `uv sync --locked` from the Atlas root
-on your Mac to recreate it.
+For companion projects, see [project Python environments](code/README.md#python-environments).
+Atlas setup and CI do not install their dependencies. uv caches packages
+automatically; run `uv cache dir` to see the cache path. On separate filesystems,
+uv can reuse the cache but may copy package files into each environment.
 
 ### Connect VS Code to the sandbox over SSH
 
@@ -146,7 +140,7 @@ live in `backend/`. The build generates the Quarto copies. Start with
 | `backend/posts/<id>.yaml`, `backend/collections/<id>.yaml`, `backend/resume/<entry-id>.yaml` | CLI-managed IDs, metadata, source paths/digests, dates, publication, membership, ordering, notes and to-dos. |
 | `backend/cms.yaml` | CLI-managed storage schema. |
 | `content/images/` | Canonical imported images; use CLI image commands to copy and link them. |
-| `code/<folder>/`, `code/metadata.yaml` | Flat supporting source folders and their public Code-tab descriptions and tags, separate from post notebooks. See [supporting code](code/README.md) for versioned source and execution guidance. |
+| `code/<folder>/`, `code/metadata.yaml` | Standalone projects, supporting source and public Code-tab descriptions. See [supporting code](code/README.md). |
 | `frontend/_cms/`, `frontend/index.qmd`, frontend configuration, theme/assets and `_metadata.yml` files | Editable site templates and presentation. |
 | `frontend/posts/*.ipynb`, `frontend/collections/*.qmd`, `frontend/{posts,collections,resume,code}.qmd`, `frontend/code/`, `frontend/assets/cms/` | Ignored generated copies; recreate with CMS sync/build. |
 | `frontend/_site/`, `frontend/_site-preview/`, `.atlas/cms/` | Ignored render output and CMS runtime/recovery files. |
@@ -273,14 +267,14 @@ See [Images](#images) for importing and replacing figures, thumbnails and covers
 
 To add a 📁 `source` link to a post, run
 `uv run at cms post edit post/<id> --code-path PATH`. Use an existing project
-directory relative to the workspace root, such as `code/my-project`.
+directory relative to the Atlas root, such as `code/my-project`.
 
 The site's **Code** tab lets you search committed folders by name, filter by tag
 (with folder counts), and browse files without opening a post first. The
 **Source** column in **Posts** links to the browser when available. Posts are
 sorted by last update; the date archive filters by creation date (UTC).
-Create one folder directly under
-`code/` for each project and add its description and tags to `code/metadata.yaml`.
+The catalog lists top-level folders under `code/`. Add descriptions and tags
+for those folders to `code/metadata.yaml`.
 Folders are sorted by the timestamp of the latest commit touching their contents
 (displayed as a UTC date). Post backlinks come from `code_path`: public builds
 link only to published posts, and previews include drafts. The code itself is
@@ -373,16 +367,11 @@ text at natural phrases.
 
 ### VS Code notebook kernel
 
-Open the Atlas repository root in VS Code with the Python and Jupyter
-extensions installed. After `make init` on macOS, open a notebook under
-`content/posts/` and choose **Select Kernel → Python Environments**. Select
-the interpreter from this checkout's `.venv`.
-
-If VS Code is [connected over SSH](#connect-vs-code-to-the-sandbox-over-ssh) to
-the Linux sandbox, use the sandbox interpreter
-(`~/.local/share/atlas/venv/bin/python`), not the Mac's `.venv`. If the
-interpreter you want is missing from the picker, run the following in the same
-environment where VS Code runs Jupyter, from the Atlas root:
+[Connect VS Code to the sandbox over SSH](#connect-vs-code-to-the-sandbox-over-ssh)
+and install the Python and Jupyter extensions there. After `make init`, open a
+notebook under `content/posts/` and choose **Select Kernel → Python Environments**.
+Select `.venv/bin/python` from the sandbox checkout. If the interpreter is missing
+from the picker, run this from the Atlas root inside the sandbox:
 
 ```sh
 uv run --locked python -m ipykernel install --user --name atlas --display-name "Python (Atlas)"
@@ -392,6 +381,9 @@ Then choose **Select Kernel → Jupyter Kernel → Python (Atlas)**. This regist
 the current Atlas environment for your user; rerun it if the environment moves.
 To verify the active kernel, run `import sys; print(sys.executable)` in a
 notebook cell and check that the path points to the intended Atlas environment.
+If a notebook needs a companion project's dependencies, select its
+project kernel instead. See [project Python environments](code/README.md#python-environments)
+and the project's setup instructions.
 
 ### Saved execution
 
@@ -408,6 +400,11 @@ uv run at notebook diff post/understanding-attention --base HEAD
 the selected cell. Omit `--index` to run the whole notebook. Code errors are
 saved and produce exit status 1. Execution conflicts preserve results in
 `.atlas/cms/execution-conflicts/`.
+
+Pass `--kernel` when a notebook needs a registered project kernel.
+`at notebook kernels` lists the available names. Without `--kernel`, `run`
+uses the notebook's saved kernelspec name, then `python3`. The post's
+`code_path` is a source link, not a kernel selector.
 
 `output` reads stored outputs and extracts embedded images under
 `.atlas/cms/notebook-output/`. `clear-outputs` clears outputs for a locator or
@@ -681,6 +678,7 @@ Project slash commands live in `.opencode/commands/` and run inside OpenCode.
 | `/commit` | Review changes, group related work and create local Conventional Commits. Does not push or rewrite history. |
 | [`/quiz`](.opencode/README.md#technical-mock-assessments) | Run a technical mock assessment on an Atlas post or collection. |
 | [`/read-book`](.opencode/README.md#guided-book-reading) | Get a guided reading of a chapter, section, or page range in a local PDF. |
+| [`/reading-post`](.opencode/README.md#turn-a-reading-into-a-draft-post) | Turn the reading and follow-up discussion into a draft Atlas post. |
 | `/reload` | Force a configuration refresh after editing agents or commands. |
 
 Pass optional guidance after `/commit`:
