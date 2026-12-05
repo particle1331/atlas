@@ -1,4 +1,4 @@
-"""Flet UI for the document labeling and prompt optimization workspace."""
+"""Flet UI for the PromptBench workspace."""
 
 from __future__ import annotations
 
@@ -519,7 +519,7 @@ class LabUI:
             self.run_feedback = {}
             self.preview_results = {}
 
-        page.title = "Prompt Lab"
+        page.title = "PromptBench"
         page.padding = 0
         page.bgcolor = PAPER
         page.theme_mode = ft.ThemeMode.LIGHT
@@ -606,7 +606,7 @@ class LabUI:
                     ft.Icon(ft.Icons.HUB_OUTLINED, size=20, color=NAVY), bgcolor=MINT,
                     padding=8, border_radius=10,
                 ),
-                column(text("Prompt Lab", 17, WHITE, True),
+                column(text("PromptBench", 17, WHITE, True),
                        eyebrow("WORKSPACE" if self.editor else "LABELING DESK", NAV_MUTED), spacing=1),
             ],
             spacing=10,
@@ -2524,13 +2524,13 @@ async def main(page: ft.Page, *, upload_dir=None):
     try:
         store = Workspace()
     except LabError as exc:
-        page.add(text(f"Could not open Prompt Lab: {exc}", 16, RED))
+        page.add(text(f"Could not open PromptBench: {exc}", 16, RED))
         return
     LabUI(page, store, upload_dir=upload_dir)
 
 
 def cli():
-    parser = argparse.ArgumentParser(description="Run the local Prompt Lab workbench.")
+    parser = argparse.ArgumentParser(description="Run the local PromptBench workbench.")
     parser.add_argument("--web", action="store_true", help="Serve the app in a browser.")
     parser.add_argument("--host", default="127.0.0.1", help="Web bind address (default: 127.0.0.1).")
     parser.add_argument("--port", type=int, default=8550, help="Web listener port (default: 8550).")

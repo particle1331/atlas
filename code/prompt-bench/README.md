@@ -1,13 +1,14 @@
-# Prompt Lab
+# PromptBench
 
-Prompt Lab is a standalone Flet workbench for projects that label each document against several indicators. In the IT help-desk demo, the ticket thread is evidence of how support handled the work: how it triaged the issue, communicated with the requester, and followed through. The same indicators organize the downstream rubrics and evaluations.
+PromptBench is a standalone Flet workbench for projects that label each document against several indicators. In the IT help-desk demo, the ticket thread is evidence of how support handled the work: how it triaged the issue, communicated with the requester, and followed through. The same indicators organize the downstream rubrics and evaluations.
 
 ## Start
 
-With [uv](https://docs.astral.sh/uv/) installed, run from this directory inside
-the sandbox:
+With [uv](https://docs.astral.sh/uv/) installed, run these commands from the
+Atlas repository root inside the sandbox:
 
 ```bash
+cd code/prompt-bench
 uv run --locked python app.py --web
 # Or open the native desktop app:
 uv run --locked python app.py
@@ -25,7 +26,7 @@ The default demo includes eight synthetic IT help-desk tickets with initial repo
 
 Six tickets have labels and explanations for all three indicators; the other two are available for practice.
 
-Each SQLite workspace is one project. Set `PROMPT_LAB_DB=/path/to/workspace.sqlite3` to select it. The default location is `$XDG_DATA_HOME/prompt-lab/workspace.sqlite3` (or `~/.local/share/prompt-lab/workspace.sqlite3`). To try the IT demo without touching your existing project, start it with a new database:
+Each SQLite workspace is one project. Set `PROMPT_LAB_DB=/path/to/workspace.sqlite3` to select it. The `PROMPT_LAB_*` settings and default database location are unchanged by the rename, so existing workspaces still open. The default location is `$XDG_DATA_HOME/prompt-lab/workspace.sqlite3` (or `~/.local/share/prompt-lab/workspace.sqlite3`). To try the IT demo without touching your existing project, start it with a new database:
 
 ```bash
 PROMPT_LAB_SEED=it PROMPT_LAB_DB=./it-tickets.sqlite3 \
@@ -75,7 +76,7 @@ The preset uses the Week 1 notebook’s `https://api.deepseek.com` base URL, `de
 PROMPT_LAB_PROVIDER=deepseek uv run --locked python app.py --web
 ```
 
-Open **Evaluation**, choose an indicator, select **Working draft**, and run it. Thinking is off by default for a faster first run. Set `PROMPT_LAB_DEEPSEEK_THINKING=1` to use low-effort thinking as in the notebook. Prompt Lab uses the final `content` for classification; it does not log `reasoning_content`. Set `PROMPT_LAB_MODEL` to override the model ID.
+Open **Evaluation**, choose an indicator, select **Working draft**, and run it. Thinking is off by default for a faster first run. Set `PROMPT_LAB_DEEPSEEK_THINKING=1` to use low-effort thinking as in the notebook. PromptBench uses the final `content` for classification; it does not log `reasoning_content`. Set `PROMPT_LAB_MODEL` to override the model ID.
 
 #### Other OpenAI-compatible endpoints
 

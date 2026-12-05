@@ -1,4 +1,4 @@
-"""Local persistence, rubric logic, and evaluator adapters for Prompt Lab."""
+"""Local persistence, rubric logic, and evaluator adapters for PromptBench."""
 
 from __future__ import annotations
 

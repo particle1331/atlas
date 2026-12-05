@@ -419,3 +419,9 @@ production-agentic-rag-week7:
   - langgraph
   - adaptive-retrieval
   - evaluation
+prompt-bench:
+  description: A local workbench for labeling documents, building rubrics, and evaluating prompts.
+  tags:
+  - evaluation
+  - prompting
+  - python

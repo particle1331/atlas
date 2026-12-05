@@ -1,4 +1,4 @@
-"""Synthetic IT support tickets and starter rubrics for Prompt Lab.
+"""Synthetic IT support tickets and starter rubrics for PromptBench.
 
 The first six tickets have example annotations; the last two are unlabeled.
 """
