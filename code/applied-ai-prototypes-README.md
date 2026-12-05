@@ -15,6 +15,9 @@ code/
   applied-ai-prototypes-provenance.json
   aap1/
     README.md
+    pyproject.toml
+    uv.lock
+    src/aap1/
     reference/
       non-deterministic/
       evals/
@@ -96,10 +99,11 @@ No prototype, nested test, package installation, model request or generated-code
 execution was performed as part of this import.
 
 Use a separate environment for the selected example, not Atlas's root
-environment. Review and pin dependencies as part of authoring; some upstream
-manifests are incomplete or stale. Do not run API or shell tests merely because
-their names begin with `test`. Perform mutating/code-generation experiments in
-a disposable, appropriately isolated workspace.
+environment. See [AAP-1's standalone uv setup](aap1/README.md#project-and-notebook-setup).
+Review and pin dependencies as part of authoring; some upstream manifests
+are incomplete or stale. Do not run API or shell tests merely because their
+names begin with `test`. Perform mutating/code-generation experiments in a
+disposable, appropriately isolated workspace.
 
 For the web visualization in `aap17/reference/rrf-viz`, the Node toolchain is
 separate from the Python examples. No web dependencies were installed or built.
