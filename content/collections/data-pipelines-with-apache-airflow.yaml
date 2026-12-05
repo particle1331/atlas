@@ -1,0 +1,6 @@
+title: Data Pipelines with Apache Airflow
+short_description: Reading notes on Apache Airflow 3, from writing and scheduling workflows to testing
+  and operating them in production.
+cover_caption: 'From DAG definition to task execution and monitoring. Source: Julian de Ruiter, Ismael
+  Cabral, Kris Geusebroek, Daniel van der Ende, and Bas Harenslak, *Data Pipelines with Apache Airflow*,
+  2nd ed. (Manning, 2026), PDF p. 2.'

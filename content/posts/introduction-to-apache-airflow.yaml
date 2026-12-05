@@ -1,0 +1,7 @@
+title: Introduction to Apache Airflow 3
+short_description: A walkthrough of how Airflow 3 schedules, runs, and recovers batch pipelines, with
+  a small Python model of task dependencies.
+tags:
+- apache-airflow
+- data-engineering
+- workflow-orchestration

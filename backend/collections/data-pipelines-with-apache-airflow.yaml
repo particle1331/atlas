@@ -1,0 +1,12 @@
+id: collection/data-pipelines-with-apache-airflow
+created_at: '2026-12-03T13:00:59.344550+00:00'
+updated_at: '2026-12-03T14:14:40.730876+00:00'
+status: draft
+internal_notes: ''
+internal_todos: []
+cover_path: content/images/167fea40230aef16d58c5a066d2e15ac20368cb7c439fe5a2cad49b433416def.png
+post_ids:
+- post/introduction-to-apache-airflow
+source_path: content/collections/data-pipelines-with-apache-airflow.md
+metadata_digest: 3b80969a062c898e24d97683ecbe9570c76a0e9ebaf26137614061d3d46e6cc6
+source_digest: 579c68b95c8429077aecfb88fc9cfbd87ab3ab381d148a09e3ae5fe262ac2601
