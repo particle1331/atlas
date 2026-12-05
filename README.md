@@ -27,6 +27,12 @@ the [secret-scanning Git hook](#secret-scanning) in this clone. The hook runs
 the scan when you commit. Cloning does not enable hooks from the cloned
 repository or copy its local Git configuration.
 
+`make init` keeps your existing Git name and email. It prompts for missing
+values, saves them in this repository, and tells Git not to guess an identity
+from the sandbox user. For non-interactive setup, set any missing values with
+`git config --local user.name "Your Name"` and
+`git config --local user.email "your-commit-email@example.com"` first.
+
 If the expected Quarto version is not already available, setup downloads the
 official portable release to `~/.local/share/atlas/quarto-1.10.18`, linked from
 `~/.local/bin/quarto`. Linux x86_64/ARM64 and macOS are supported without `sudo`.

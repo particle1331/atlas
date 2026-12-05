@@ -25,6 +25,15 @@ init:
 		done; \
 	fi
 	@set -eu; \
+	for field in name email; do \
+		[ -n "$$(git config --get "user.$$field" || :)" ] && continue; \
+		[ -t 0 ] || { echo "Set user.$$field with git config --local or run make init in a terminal." >&2; exit 1; }; \
+		printf 'Git %s: ' "$$field" >&2; \
+		IFS= read -r value && [ -n "$$value" ] || exit 1; \
+		git config --local -- "user.$$field" "$$value"; \
+	done; \
+	git config --local user.useConfigOnly true
+	@set -eu; \
 	if ! command -v gitleaks >/dev/null 2>&1; then \
 		if [ ! -x "$$HOME/.local/bin/gitleaks" ]; then \
 			case "$$(uname -s)/$$(uname -m)" in \
